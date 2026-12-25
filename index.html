@@ -1,0 +1,2318 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tabiji / NULL — 合意形成プロトタイプ</title>
+  <!-- Google Fonts: Noto Sans JP のみ使用（その他外部依存なし） -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* =========================================================
+       Design Tokens & Base Reset
+       ========================================================= */
+    :root {
+      --bg-outer: #E8ECE8;
+      --bg-app: #F9FAF7;
+      --bg-card: #FFFFFF;
+      --bg-sage: #EDF3EE;
+      --bg-sage-deep: #DFECE1;
+      --border-light: #DFE7E0;
+      --border-sage: #CCE0CF;
+      --accent: #1E5631;
+      --accent-mid: #2D6A4F;
+      --accent-hover: #154024;
+      --text-main: #1F2B24;
+      --text-sub: #5B6D62;
+      --text-muted: #84968B;
+      --alert-red: #C53939;
+      --alert-bg: #FDF2F2;
+      --warn-amber: #9A5B13;
+      --warn-bg: #FEF7EC;
+      --radius-xl: 24px;
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --shadow-app: 0 18px 48px rgba(30, 86, 49, 0.10);
+      --shadow-card: 0 2px 10px rgba(31, 43, 36, 0.04);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: "Noto Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
+      background-color: var(--bg-outer);
+      color: var(--text-main);
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.5;
+    }
+
+    button, input {
+      font-family: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+      padding: 0;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* =========================================================
+       Page Wrapper & Demo Control Bar
+       ========================================================= */
+    .page-wrapper {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 0;
+    }
+
+    @media (min-width: 480px) {
+      .page-wrapper {
+        padding: 20px 16px 40px;
+      }
+    }
+
+    .demo-bar {
+      width: 100%;
+      max-width: 420px;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border-light);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    @media (min-width: 480px) {
+      .demo-bar {
+        border: 1px solid var(--border-light);
+        border-radius: 16px;
+        margin-bottom: 14px;
+        box-shadow: var(--shadow-card);
+      }
+    }
+
+    .demo-bar-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-sub);
+    }
+
+    .demo-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      margin-right: 6px;
+    }
+
+    .demo-btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .demo-btn {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: #F1F4F1;
+      color: var(--text-main);
+      border: 1px solid transparent;
+      transition: all 0.18s ease;
+    }
+
+    .demo-btn:hover {
+      background: var(--bg-sage);
+      color: var(--accent);
+    }
+
+    .demo-btn.active {
+      background: var(--accent);
+      color: #FFFFFF;
+    }
+
+    .demo-btn.reset-btn {
+      margin-left: auto;
+      background: #FFFFFF;
+      border-color: var(--border-light);
+      color: var(--text-sub);
+    }
+
+    /* =========================================================
+       Mobile App Container
+       ========================================================= */
+    .app-shell {
+      width: 100%;
+      max-width: 420px;
+      min-height: 100vh;
+      background: var(--bg-app);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    @media (min-width: 480px) {
+      .app-shell {
+        min-height: 820px;
+        border-radius: 28px;
+        border: 1px solid var(--border-light);
+        box-shadow: var(--shadow-app);
+        overflow: hidden;
+      }
+    }
+
+    /* Sticky Top Nav */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(249, 250, 247, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border-light);
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    .brand-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #FFFFFF;
+      flex-shrink: 0;
+    }
+
+    .brand-name {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--text-main);
+    }
+
+    .nav-tabs {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .nav-tab {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-sub);
+      padding: 4px 2px;
+      border-bottom: 2px solid transparent;
+      transition: color 0.18s, border-color 0.18s;
+    }
+
+    .nav-tab:hover {
+      color: var(--accent);
+    }
+
+    .nav-tab.active {
+      color: var(--accent);
+      font-weight: 700;
+      border-bottom-color: var(--accent);
+    }
+
+    /* Main Content Area */
+    .app-main {
+      padding: 16px 18px 44px;
+      flex: 1;
+    }
+
+    .view-section {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Typography Helpers */
+    .breadcrumb {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      color: var(--text-sub);
+      margin-bottom: 4px;
+    }
+
+    .breadcrumb:hover {
+      color: var(--accent);
+    }
+
+    .page-title {
+      font-size: 20px;
+      font-weight: 700;
+      margin: 0;
+      letter-spacing: -0.01em;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .section-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-sub);
+      margin: 0;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+
+    .badge-white {
+      background: #FFFFFF;
+      color: var(--accent);
+      border: 1px solid var(--border-sage);
+    }
+
+    .badge-sage {
+      background: var(--bg-sage-deep);
+      color: var(--accent);
+    }
+
+    .badge-solid {
+      background: var(--accent);
+      color: #FFFFFF;
+    }
+
+    .badge-alert {
+      background: var(--alert-bg);
+      color: var(--alert-red);
+      font-size: 10px;
+      padding: 2px 7px;
+    }
+
+    /* =========================================================
+       Cards & Components
+       ========================================================= */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .card-sage {
+      background: var(--bg-sage);
+      border: 1px solid var(--border-sage);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+    }
+
+    .trip-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin: 6px 0 2px;
+    }
+
+    .trip-date {
+      font-size: 12px;
+      color: var(--text-sub);
+      margin: 0;
+    }
+
+    .trip-meta {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-sage);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .member-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .trip-sub {
+      font-size: 11px;
+      color: var(--text-sub);
+      margin: 0 0 0 20px;
+    }
+
+    .btn-share-line {
+      margin-top: 12px;
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      background: #FFFFFF;
+      border: 1px solid var(--border-sage);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.18s, transform 0.1s;
+    }
+
+    .btn-share-line:hover {
+      background: #F4F9F5;
+    }
+
+    .btn-share-line:active {
+      transform: scale(0.99);
+    }
+
+    /* AI Facilitator Banner */
+    .ai-banner {
+      background: #FFFFFF;
+      border: 1px solid var(--border-sage);
+      border-left: 4px solid var(--accent);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      box-shadow: var(--shadow-card);
+      transition: border-color 0.25s, background-color 0.25s;
+    }
+
+    .ai-banner.urgent {
+      background: var(--warn-bg);
+      border-color: #F2D2A9;
+      border-left-color: var(--warn-amber);
+    }
+
+    .ai-avatar {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #FFFFFF;
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .ai-banner.urgent .ai-avatar {
+      background: var(--warn-amber);
+    }
+
+    .ai-content {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .ai-title-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 3px;
+    }
+
+    .ai-name {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .ai-banner.urgent .ai-name {
+      color: var(--warn-amber);
+    }
+
+    .ai-tag {
+      font-size: 10px;
+      font-weight: 600;
+      background: var(--bg-sage);
+      color: var(--accent-mid);
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    .ai-msg {
+      font-size: 12px;
+      color: var(--text-main);
+      margin: 0;
+      line-height: 1.55;
+    }
+
+    /* =========================================================
+       Criteria Matrix Voting Section
+       ========================================================= */
+    .vote-card {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .vote-heading {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0 0 4px;
+    }
+
+    .vote-desc {
+      font-size: 12px;
+      color: var(--text-sub);
+      margin: 0;
+    }
+
+    .meta-box {
+      background: var(--bg-app);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .meta-label {
+      font-size: 10px;
+      color: var(--text-sub);
+      margin: 0 0 2px;
+    }
+
+    .meta-val {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .meta-count {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--accent);
+      text-align: right;
+      margin: 0;
+    }
+
+    .meta-count span {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-sub);
+    }
+
+    .criteria-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .criteria-title {
+      font-size: 13px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .points-pill {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+      background: var(--bg-sage);
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+
+    .criteria-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .criterion-item {
+      background: var(--bg-app);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .criterion-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .criterion-name-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .criterion-num {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-sub);
+      background: #FFFFFF;
+      border: 1px solid var(--border-light);
+      padding: 1px 6px;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+
+    .criterion-name {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .criterion-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .criterion-pct {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+      width: 34px;
+      text-align: right;
+    }
+
+    .stepper {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .step-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid var(--border-light);
+      background: #FFFFFF;
+      color: var(--text-main);
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    .step-btn.plus {
+      border-color: var(--border-sage);
+      color: var(--accent);
+    }
+
+    .step-btn:hover:not(:disabled) {
+      background: var(--bg-sage);
+    }
+
+    .step-btn:active:not(:disabled) {
+      transform: scale(0.92);
+    }
+
+    .step-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .step-val {
+      width: 20px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-sub);
+    }
+
+    .step-val.has-pt {
+      color: var(--accent);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      background: #E2EAE3;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .transparency-note {
+      font-size: 11px;
+      color: var(--text-sub);
+      margin: 6px 0 0;
+    }
+
+    /* Anonymous Wish Mini Input */
+    .anon-box {
+      background: var(--bg-app);
+      border: 1px dashed var(--border-sage);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .anon-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent-mid);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .anon-input-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .anon-input {
+      flex: 1;
+      font-size: 12px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-light);
+      background: #FFFFFF;
+      color: var(--text-main);
+      outline: none;
+    }
+
+    .anon-input:focus {
+      border-color: var(--accent);
+    }
+
+    .anon-add-btn {
+      padding: 0 12px;
+      border-radius: 8px;
+      background: var(--bg-sage-deep);
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .anon-add-btn:hover {
+      background: #CFE4D2;
+    }
+
+    .anon-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .anon-chip {
+      font-size: 11px;
+      background: #FFFFFF;
+      border: 1px solid var(--border-sage);
+      color: var(--text-main);
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+
+    /* Action Buttons */
+    .action-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: var(--radius-md);
+      background: var(--accent);
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 4px 12px rgba(30, 86, 49, 0.18);
+      transition: background 0.18s, transform 0.1s;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .btn-primary:active:not(:disabled) {
+      transform: scale(0.99);
+    }
+
+    .btn-primary:disabled {
+      background: #B9C7BC;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    .btn-omakase {
+      width: 100%;
+      padding: 11px 16px;
+      border-radius: var(--radius-md);
+      background: #FFFFFF;
+      border: 1.5px solid var(--accent-mid);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      transition: background 0.18s, transform 0.1s;
+    }
+
+    .btn-omakase:hover {
+      background: var(--bg-sage);
+    }
+
+    .voted-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      background: var(--bg-sage);
+      border-radius: var(--radius-md);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .btn-link {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-sub);
+      text-decoration: underline;
+    }
+
+    .btn-link:hover {
+      color: var(--accent);
+    }
+
+    /* =========================================================
+       Destination Ranking Matrix
+       ========================================================= */
+    .divider {
+      border: none;
+      border-top: 1px solid var(--border-light);
+      margin: 2px 0;
+    }
+
+    .matrix-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .matrix-table th {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-sub);
+      padding: 6px 4px;
+      border-bottom: 1px solid var(--border-light);
+      text-align: center;
+    }
+
+    .matrix-table th:first-child {
+      text-align: left;
+      padding-left: 6px;
+    }
+
+    .matrix-table th:last-child {
+      text-align: right;
+      padding-right: 6px;
+    }
+
+    .matrix-table td {
+      padding: 10px 4px;
+      border-bottom: 1px solid #EEF2EE;
+      text-align: center;
+      color: var(--text-sub);
+    }
+
+    .matrix-table td:first-child {
+      text-align: left;
+      padding-left: 6px;
+      font-weight: 700;
+      color: var(--text-main);
+      white-space: nowrap;
+    }
+
+    .matrix-table td:last-child {
+      text-align: right;
+      padding-right: 6px;
+      white-space: nowrap;
+    }
+
+    .matrix-table tr.is-top {
+      background: var(--bg-sage);
+    }
+
+    .matrix-table tr.is-top td:first-child {
+      color: var(--accent);
+    }
+
+    .crown-badge {
+      display: inline-block;
+      background: var(--accent);
+      color: #FFFFFF;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 2px 5px;
+      border-radius: 4px;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+
+    .rank-num {
+      display: inline-block;
+      font-size: 10px;
+      color: var(--text-muted);
+      width: 18px;
+    }
+
+    .score-main {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .is-top .score-main {
+      color: var(--accent);
+      font-size: 14px;
+    }
+
+    .score-sub {
+      display: block;
+      font-size: 9px;
+      color: var(--text-muted);
+    }
+
+    .ai-reason-box {
+      background: var(--bg-app);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      font-size: 11px;
+      color: var(--text-sub);
+      line-height: 1.55;
+    }
+
+    .ai-reason-box strong {
+      color: var(--accent);
+    }
+
+    /* =========================================================
+       Consensus Log (Alibi Card)
+       ========================================================= */
+    .alibi-card {
+      background: var(--bg-sage);
+      border: 1.5px solid var(--border-sage);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .alibi-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .alibi-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .alibi-log {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--border-sage);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      font-size: 12px;
+      color: var(--text-main);
+      line-height: 1.6;
+    }
+
+    /* =========================================================
+       Other Views (Home, To do, Calendar)
+       ========================================================= */
+    .home-trip-card {
+      background: var(--bg-sage);
+      border: 1px solid var(--border-sage);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+
+    .home-trip-card:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(30, 86, 49, 0.08);
+    }
+
+    .home-trip-card.secondary {
+      background: #FFFFFF;
+      border-color: var(--border-light);
+    }
+
+    .arrow-circle {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* To do */
+    .todo-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px;
+      background: #FFFFFF;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      cursor: pointer;
+    }
+
+    .todo-item input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+      margin-top: 2px;
+      cursor: pointer;
+    }
+
+    .todo-text {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-main);
+      margin: 0 0 4px;
+    }
+
+    .todo-item.done .todo-text {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    .todo-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 10px;
+      color: var(--text-sub);
+    }
+
+    /* Calendar */
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+      text-align: center;
+    }
+
+    .cal-dow {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-sub);
+      padding: 6px 0;
+    }
+
+    .cal-dow.sun { color: var(--alert-red); }
+    .cal-dow.sat { color: var(--accent-mid); }
+
+    .cal-day {
+      aspect-ratio: 1 / 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 500;
+      border-radius: 10px;
+      position: relative;
+    }
+
+    .cal-day.muted {
+      color: #C2CCC5;
+    }
+
+    .cal-day.trip-day {
+      background: var(--accent);
+      color: #FFFFFF;
+      font-weight: 700;
+    }
+
+    .cal-day.trip-day-sub {
+      background: var(--bg-sage-deep);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .cal-dot {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--accent);
+      margin-top: 2px;
+    }
+
+    .cal-day.trip-day .cal-dot {
+      background: #FFFFFF;
+    }
+
+    /* =========================================================
+       Modal (Auto Itinerary + Rain Toggle + Split Bill + Affiliate)
+       ========================================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(20, 32, 24, 0.5);
+      backdrop-filter: blur(3px);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    @media (min-width: 480px) {
+      .modal-backdrop {
+        align-items: center;
+        padding: 16px;
+      }
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 420px;
+      max-height: 92vh;
+      background: var(--bg-app);
+      border-radius: 24px 24px 0 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: slideUp 0.24s ease-out;
+    }
+
+    @media (min-width: 480px) {
+      .modal-sheet {
+        border-radius: 24px;
+      }
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(18px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .modal-header {
+      background: var(--bg-sage);
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--border-sage);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .modal-close {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.85);
+      color: var(--text-sub);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .modal-body {
+      padding: 16px 18px 28px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .rain-toggle-btn {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      background: #FFFFFF;
+      border: 1px solid var(--border-sage);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: all 0.18s;
+    }
+
+    .rain-toggle-btn.active {
+      background: #E8F1F8;
+      border-color: #9EC2DF;
+      color: #1D4E78;
+    }
+
+    .timeline-card {
+      background: #FFFFFF;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+    }
+
+    .timeline-day {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+      padding-bottom: 6px;
+      margin: 0 0 8px;
+      border-bottom: 1px solid var(--border-light);
+    }
+
+    .timeline-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .timeline-list li {
+      font-size: 12px;
+      color: var(--text-main);
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .timeline-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      margin-top: 6px;
+      flex-shrink: 0;
+    }
+
+    /* Split Bill Simulator */
+    .split-box {
+      background: #FFFFFF;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .split-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .split-input {
+      width: 120px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-light);
+      font-size: 13px;
+      font-weight: 700;
+      text-align: right;
+      color: var(--text-main);
+    }
+
+    .split-result {
+      background: var(--bg-sage);
+      border-radius: 8px;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    /* Affiliate Section */
+    .affiliate-box {
+      border-top: 1px solid var(--border-light);
+      padding-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .presenter-note {
+      background: #FFF9EB;
+      border: 1px solid #F2DFB2;
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 11px;
+      color: #7D5310;
+      line-height: 1.5;
+    }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(10px);
+      z-index: 100;
+      max-width: 380px;
+      width: 90%;
+      background: var(--text-main);
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 12px 16px;
+      border-radius: 12px;
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s, transform 0.25s;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+<div class="page-wrapper">
+
+  <!-- =========================================================
+       プレゼン・テスト用デモバー（スマホ枠の外側）
+       ========================================================= -->
+  <div class="demo-bar" role="region" aria-label="プレゼン・テスト用デモバー">
+    <div class="demo-bar-header">
+      <div><span class="demo-dot"></span>プレゼン・テスト用デモバー</div>
+      <span style="font-weight:500;color:var(--text-muted);">シナリオ切替</span>
+    </div>
+    <div class="demo-btn-group">
+      <button type="button" class="demo-btn active" id="demo4th">4人目として投票</button>
+      <button type="button" class="demo-btn" id="demoAllBlank">全員おまかせ(白票)</button>
+      <button type="button" class="demo-btn" id="demoDeadline">AI自動締切・リマインド</button>
+      <button type="button" class="demo-btn reset-btn" id="demoReset">リセット</button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       モバイルアプリコンテナ (max-width: 420px)
+       ========================================================= -->
+  <div class="app-shell">
+
+    <!-- スティッキーヘッダー -->
+    <header class="app-header">
+      <div class="brand" id="brandLogo">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+            <line x1="12" y1="4" x2="12" y2="20"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="6.3" y1="6.3" x2="17.7" y2="17.7"></line>
+            <line x1="17.7" y1="6.3" x2="6.3" y2="17.7"></line>
+          </svg>
+        </div>
+        <span class="brand-name">NULL</span>
+      </div>
+      <nav class="nav-tabs" aria-label="メインナビゲーション">
+        <button type="button" class="nav-tab" data-tab="home">Home</button>
+        <button type="button" class="nav-tab active" data-tab="plan">Plan</button>
+        <button type="button" class="nav-tab" data-tab="todo">To do</button>
+        <button type="button" class="nav-tab" data-tab="calendar">Calendar</button>
+      </nav>
+    </header>
+
+    <main class="app-main">
+
+      <!-- =====================================================
+           VIEW 1: Plan（プラン詳細 — 春のごほうび旅）
+           ===================================================== -->
+      <div id="view-plan" class="view-section">
+        <div>
+          <button type="button" class="breadcrumb" id="backToHomeBtn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
+            <span>ホーム</span>
+          </button>
+          <h1 class="page-title">プラン詳細</h1>
+        </div>
+
+        <!-- 1. 旅行の概要カード -->
+        <section>
+          <div class="section-header">
+            <h2 class="section-label">旅行の概要</h2>
+          </div>
+          <div class="card-sage">
+            <span id="planStatusBadge" class="badge badge-white">計画中</span>
+            <h3 class="trip-title">春のごほうび旅</h3>
+            <p class="trip-date">5月18日（土）〜19日（日）・1泊2日</p>
+            <div class="trip-meta">
+              <div class="member-line">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1E5631" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                <span>みさき、あや、さき、ゆい（あなた）</span>
+              </div>
+              <p id="tripSubText" class="trip-sub">3人の希望が集まり、重みを投票中（3 / 4人）</p>
+            </div>
+            <button type="button" class="btn-share-line" id="btnShareLine">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><polyline points="16 6 12 2 8 6"></polyline><line x1="12" y1="2" x2="12" y2="15"></line></svg>
+              <span>LINEでURLを共有（インストール不要）</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- 2. AIファシリテーターの自動進行バナー -->
+        <div id="aiBanner" class="ai-banner">
+          <div class="ai-avatar">AI</div>
+          <div class="ai-content">
+            <div class="ai-title-row">
+              <span class="ai-name">AIファシリテーター</span>
+              <span id="aiTag" class="ai-tag">自動進行中</span>
+            </div>
+            <p id="aiMsg" class="ai-msg">
+              期限まであと24時間です。未回答のゆいさん、5ptを配分するか「みんなにおまかせ！」を選んでね。
+            </p>
+          </div>
+        </div>
+
+        <!-- 3. 主要価値：クライテリアマトリクス投票 -->
+        <section>
+          <div class="section-header">
+            <h2 class="section-label">検討事項（合意形成）</h2>
+            <span id="voteStatusBadge" class="badge badge-sage">投票受付中</span>
+          </div>
+
+          <div class="card vote-card">
+            <div>
+              <h3 class="vote-heading">いちばんの希望を、旅の基準に！</h3>
+              <p class="vote-desc">
+                全員の希望を数値化してプランを決定。誰か一人の負担や責任にせず、納得のいく行き先を選びます。
+              </p>
+            </div>
+
+            <!-- 期限・投票状況 -->
+            <div class="meta-box">
+              <div>
+                <p class="meta-label">投票期限・変更可</p>
+                <p class="meta-val">
+                  5月10日（金）23:59
+                  <span class="badge badge-alert">自動締切</span>
+                </p>
+              </div>
+              <div>
+                <p class="meta-label" style="text-align:right;">投票済み</p>
+                <p class="meta-count"><strong id="votedCount">3</strong> <span>/ 4人</span></p>
+              </div>
+            </div>
+
+            <!-- メンバーの希望基軸 Top 4 -->
+            <div>
+              <div class="criteria-header">
+                <h4 class="criteria-title">メンバーの希望基軸 Top 4</h4>
+                <span id="remainingPill" class="points-pill">あなたの残り持ち点：5 pt</span>
+              </div>
+
+              <div id="criteriaList" class="criteria-list"></div>
+              <p id="weightNote" class="transparency-note">
+                重みは投票済み3人（計15pt）から算出
+              </p>
+            </div>
+
+            <!-- 匿名で希望案を追加 -->
+            <div id="anonSection" class="anon-box">
+              <div class="anon-label">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                <span>匿名で希望案を追加（誰が書いたか非表示）</span>
+              </div>
+              <div class="anon-input-row">
+                <input type="text" id="anonInput" class="anon-input" maxlength="40" placeholder="例：朝はゆっくり出発したい！" />
+                <button type="button" id="btnAddAnon" class="anon-add-btn">追加</button>
+              </div>
+              <div id="anonChips" class="anon-chips"></div>
+            </div>
+
+            <!-- 投票ボタン群 -->
+            <div id="voteActions" class="action-stack">
+              <button type="button" id="btnSubmitVote" class="btn-primary" disabled>
+                残り5ptを配分して投票する
+              </button>
+              <button type="button" id="btnOmakase" class="btn-omakase">
+                みんなにおまかせ！（どこでも楽しむ！）
+              </button>
+            </div>
+
+            <!-- 投票済みバー -->
+            <div id="votedBar" class="voted-bar hidden">
+              <span id="votedBarText">✓ あなたの投票を反映しました</span>
+              <button type="button" id="btnRevote" class="btn-link">やり直す</button>
+            </div>
+
+            <hr class="divider" />
+
+            <!-- 4. リアルタイム連動：旅行先候補マトリクス -->
+            <div>
+              <div class="section-header" style="margin-bottom:6px;">
+                <h4 class="criteria-title">旅行先候補マトリクス</h4>
+                <span style="font-size:10px;color:var(--text-muted);">各項目 5点満点 / リアルタイム連動</span>
+              </div>
+
+              <table class="matrix-table">
+                <thead>
+                  <tr>
+                    <th>候補地</th>
+                    <th>温泉</th>
+                    <th>食</th>
+                    <th>自然</th>
+                    <th>移動</th>
+                    <th>納得度</th>
+                  </tr>
+                </thead>
+                <tbody id="matrixBody"></tbody>
+              </table>
+
+              <div id="aiReasonBox" class="ai-reason-box" style="margin-top:10px;"></div>
+            </div>
+
+            <!-- 5. 投票完了後：合意形成ログ（幹事のアリバイ）＆しおり導線 -->
+            <div id="alibiCard" class="alibi-card hidden">
+              <div class="alibi-head">
+                <span class="badge badge-solid">合意形成ログ</span>
+                <span class="alibi-title">幹事のアリバイ記録</span>
+              </div>
+              <div id="alibiLogText" class="alibi-log"></div>
+              <button type="button" id="btnOpenItinerary" class="btn-primary">
+                <span>決定プランでしおりを自動作成 ＆ 予約へ進む</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- =====================================================
+           VIEW 2: Home（検討中のプラン一覧）
+           ===================================================== -->
+      <div id="view-home" class="view-section hidden">
+        <div>
+          <h1 class="page-title">ゆいさん、今日は何をしますか？</h1>
+          <p class="trip-date" style="margin-top:4px;">フレンド追加＋ ・ ユーザー設定</p>
+        </div>
+
+        <section>
+          <div class="section-header">
+            <h2 class="section-label">検討中のプラン</h2>
+            <span style="font-size:11px;color:var(--accent);font-weight:700;">3件</span>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <div class="home-trip-card" id="homeCardSpring">
+              <div>
+                <span id="homeSpringBadge" class="badge badge-white">計画中</span>
+                <h3 class="trip-title" style="font-size:16px;">春のごほうび旅</h3>
+                <p class="trip-date">5月18日（土）〜19日（日）・1泊2日</p>
+                <p class="trip-date" style="margin-top:4px;font-size:11px;">みさき、あや、さき、ゆい</p>
+              </div>
+              <div class="arrow-circle" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+              </div>
+            </div>
+
+            <div class="home-trip-card secondary" onclick="showToast('「夏の海辺旅」はデモ用ダミーです。「春のごほうび旅」をお試しください')">
+              <div>
+                <span class="badge badge-sage">計画中</span>
+                <h3 class="trip-title" style="font-size:16px;">夏の海辺旅</h3>
+                <p class="trip-date">7月13日（土）〜14日（日）・1泊2日</p>
+                <p class="trip-date" style="margin-top:4px;font-size:11px;">こうき、たくむ、あかり、ゆい</p>
+              </div>
+              <div class="arrow-circle" style="background:var(--bg-sage-deep);color:var(--accent);">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+              </div>
+            </div>
+
+            <div class="home-trip-card secondary" onclick="showToast('「秋の温泉旅」はデモ用ダミーです。「春のごほうび旅」をお試しください')">
+              <div>
+                <span class="badge badge-sage">計画中</span>
+                <h3 class="trip-title" style="font-size:16px;">秋の温泉旅</h3>
+                <p class="trip-date">10月12日（土）〜13日（日）・1泊2日</p>
+                <p class="trip-date" style="margin-top:4px;font-size:11px;">みな、さな、もも、ゆい</p>
+              </div>
+              <div class="arrow-circle" style="background:var(--bg-sage-deep);color:var(--accent);">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- =====================================================
+           VIEW 3: To do（AI自動リマインド付きリスト）
+           ===================================================== -->
+      <div id="view-todo" class="view-section hidden">
+        <div>
+          <h1 class="page-title">To do リスト</h1>
+          <p class="trip-date" style="margin-top:4px;">春のごほうび旅 — AIが期限前に自動通知します</p>
+        </div>
+
+        <div id="todoList" style="display:flex;flex-direction:column;gap:10px;">
+          <label class="todo-item">
+            <input type="checkbox" onchange="this.closest('.todo-item').classList.toggle('done', this.checked)" />
+            <div>
+              <p class="todo-text">宿の予約を完了する（4名・1泊2食付き）</p>
+              <div class="todo-meta">
+                <span class="badge badge-sage">AIが自動リマインド設定済み</span>
+                <span>期限：5月12日</span>
+              </div>
+            </div>
+          </label>
+
+          <label class="todo-item">
+            <input type="checkbox" onchange="this.closest('.todo-item').classList.toggle('done', this.checked)" />
+            <div>
+              <p class="todo-text">レンタカー・直行バスの手配</p>
+              <div class="todo-meta">
+                <span class="badge badge-sage">AIが自動リマインド設定済み</span>
+                <span>期限：5月14日</span>
+              </div>
+            </div>
+          </label>
+
+          <label class="todo-item">
+            <input type="checkbox" onchange="this.closest('.todo-item').classList.toggle('done', this.checked)" />
+            <div>
+              <p class="todo-text">持ち物・集合場所の最終確認</p>
+              <div class="todo-meta">
+                <span class="badge badge-sage">AIが自動リマインド設定済み</span>
+                <span>期限：5月17日</span>
+              </div>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <!-- =====================================================
+           VIEW 4: Calendar（共有カレンダー：2024年5月）
+           ===================================================== -->
+      <div id="view-calendar" class="view-section hidden">
+        <div>
+          <h1 class="page-title">共有カレンダー</h1>
+          <p class="trip-date" style="margin-top:4px;">旅の候補日や、みんなで集まる日を確認。</p>
+        </div>
+
+        <div class="card">
+          <div class="section-header" style="margin-bottom:12px;">
+            <strong style="font-size:15px;">2024年5月</strong>
+            <span class="badge badge-sage">春のごほうび旅</span>
+          </div>
+          <div class="cal-grid" id="calendarGrid"></div>
+        </div>
+
+        <div>
+          <div class="section-header">
+            <h2 class="section-label">5月18日（土）〜19日（日）の予定</h2>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div class="card" style="padding:12px 14px;display:flex;justify-content:space-between;align-items:center;">
+              <div>
+                <div style="font-size:13px;font-weight:700;">春のごほうび旅</div>
+                <div style="font-size:11px;color:var(--text-sub);">終日 ・ 1泊2日</div>
+              </div>
+              <span class="badge badge-sage">旅行日程</span>
+            </div>
+            <div class="card" style="padding:12px 14px;display:flex;justify-content:space-between;align-items:center;">
+              <div>
+                <div style="font-size:13px;font-weight:700;">集合場所の最終確認</div>
+                <div style="font-size:11px;color:var(--text-sub);">08:30〜 ・ LINE自動通知</div>
+              </div>
+              <span class="badge badge-white">チーム予定</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<!-- =========================================================
+     自動生成しおり ＆ 予約送客モーダル
+     ========================================================= -->
+<div id="itineraryModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <div>
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
+          <span class="badge badge-solid">AI自動生成しおり</span>
+          <span class="badge badge-white">出発まであと 8日！</span>
+        </div>
+        <h3 id="modalTitle" style="margin:0;font-size:17px;font-weight:700;">有馬温泉 1泊2日プラン</h3>
+      </div>
+      <button type="button" class="modal-close" id="btnCloseModal" aria-label="閉じる">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <!-- 急な雨・予定変更時のAI代替案トグル -->
+      <button type="button" id="btnRainToggle" class="rain-toggle-btn">
+        <span id="rainToggleLabel">☔ 急な雨・予定変更時のAI代替案を提案</span>
+        <span id="rainToggleState" style="font-size:11px;">OFF</span>
+      </button>
+
+      <!-- 1泊2日タイムライン -->
+      <div id="modalTimeline" style="display:flex;flex-direction:column;gap:10px;"></div>
+
+      <!-- 4人割り勘シミュレーター -->
+      <div class="split-box">
+        <div style="font-size:12px;font-weight:700;color:var(--text-main);">💰 4人割り勘シミュレーター</div>
+        <div class="split-row">
+          <label for="totalCostInput" style="font-size:12px;color:var(--text-sub);">想定合計金額（宿＋移動・体験）</label>
+          <div style="display:flex;align-items:center;gap:4px;">
+            <input type="number" id="totalCostInput" class="split-input" value="80000" step="2000" min="0" />
+            <span style="font-size:12px;">円</span>
+          </div>
+        </div>
+        <div class="split-result">
+          <span>1人あたり（4人で割り勘）</span>
+          <span id="perPersonCost" style="font-size:15px;">20,000 円</span>
+        </div>
+      </div>
+
+      <!-- 予約送客リンク（収益モデル体験） -->
+      <div class="affiliate-box">
+        <div style="font-size:12px;font-weight:700;">このまま提携サイトでかんたん予約</div>
+        <button type="button" class="btn-primary" onclick="showToast('じゃらん・楽天トラベルの宿予約ページへ遷移します（送客3%対象）')">
+          宿を予約する（じゃらん・楽天トラベル）
+        </button>
+        <button type="button" class="btn-omakase" onclick="showToast('レンタカー比較予約ページへ遷移します')">
+          レンタカーを予約する
+        </button>
+        <button type="button" class="btn-omakase" onclick="showToast('アソビュー（現地体験・アクティビティ）へ遷移します')">
+          アクティビティを予約する（アソビュー）
+        </button>
+
+        <div class="presenter-note">
+          <strong>【収益モデル注記】</strong>想定合計 80,000円（4人・1泊）の予約完了で、提携先より <strong>3%（2,400円/組）</strong> の送客手数料が発生します。ユーザーは完全無料で利用できます。
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- トースト通知 -->
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+  /* =========================================================
+     データ定義
+     ========================================================= */
+  const CRITERIA = [
+    { id: 'onsen',  label: '温泉に入りたい',       basePt: 6 },
+    { id: 'food',   label: 'おいしいものを食べたい', basePt: 4 },
+    { id: 'nature', label: '自然を楽しみたい',     basePt: 3 },
+    { id: 'move',   label: '移動を楽にしたい',     basePt: 2 }
+  ];
+
+  const DESTINATIONS = [
+    {
+      id: 'arima',
+      name: '有馬温泉',
+      scores: { onsen: 5, food: 4, nature: 3, move: 5 },
+      normalPlan: [
+        { day: '1日目（土）', items: ['11:00 直行バスで楽々到着', '12:30 湯本坂で食べ歩き＆明石焼きランチ', '15:00 金泉・銀泉の温泉宿にチェックイン', '18:30 神戸牛＆季節の会席ディナー'] },
+        { day: '2日目（日）', items: ['09:30 朝風呂＆ゆったり朝食', '11:00 六甲有馬ロープウェーで自然を満喫', '14:00 温泉街でお土産＆カフェ休憩', '16:00 帰路へ（移動負担少なめ）'] }
+      ],
+      rainPlan: [
+        { day: '1日目（土）☔雨天代替', items: ['11:00 屋根付きバスターミナル到着', '12:30 屋内レストランで神戸牛ランチ', '14:30 有馬玩具博物館＆屋内足湯カフェ', '16:00 早めに宿へ入り温泉三昧'] },
+        { day: '2日目（日）☔雨天代替', items: ['10:00 宿でゆっくりレイトチェックアウト', '11:30 太閤の湯（屋内温泉テーマパーク）', '14:30 屋根付きアーケードでお土産購入', '16:00 直行バスで濡れずに帰路へ'] }
+      ]
+    },
+    {
+      id: 'awaji',
+      name: '淡路島',
+      scores: { onsen: 3, food: 5, nature: 5, move: 3 },
+      normalPlan: [
+        { day: '1日目（土）', items: ['10:00 レンタカーで明石海峡大橋をドライブ', '12:00 海辺テラスで淡路牛バーガー＆生しらす', '14:30 あわじ花さじきで絶景の自然を満喫', '17:00 オーシャンビューの宿＆夕日温泉'] },
+        { day: '2日目（日）', items: ['10:00 クラフトサーカス＆海沿いカフェ巡り', '13:00 道の駅うずしおで名物グルメランチ', '15:30 うずしおクルーズ体験', '17:30 帰路へ'] }
+      ],
+      rainPlan: [
+        { day: '1日目（土）☔雨天代替', items: ['10:30 レンタカーで淡路夢舞台（屋内温室）へ', '12:30 屋内海景レストランで淡路牛＆海鮮', '15:00 パルシェ香りの館で手作り体験', '17:00 温泉宿でゆったり滞在'] },
+        { day: '2日目（日）☔雨天代替', items: ['10:30 たこせんべいの里（屋内工場見学・試食）', '12:30 道の駅あわじ屋内フードコート', '14:30 吹き戻しの里＆カフェ休憩', '16:30 帰路へ'] }
+      ]
+    },
+    {
+      id: 'kinosaki',
+      name: '城崎温泉',
+      scores: { onsen: 5, food: 5, nature: 4, move: 2 },
+      normalPlan: [
+        { day: '1日目（土）', items: ['12:30 特急で到着・浴衣に着替え', '13:30 但馬牛＆海鮮丼ランチ', '15:00 7つの外湯めぐりスタート', '18:30 宿で旬の海鮮＆但馬牛コース'] },
+        { day: '2日目（日）', items: ['09:30 柳並木を散策＆カフェモーニング', '11:30 城崎温泉ロープウェイで山頂の絶景', '14:00 温泉卵づくり体験＆お土産購入', '15:30 特急で帰路へ'] }
+      ],
+      rainPlan: [
+        { day: '1日目（土）☔雨天代替', items: ['12:30 特急到着・駅近で但馬牛ランチ', '14:00 城崎文芸館＆屋内スイーツ巡り', '15:30 雨でも風情ある外湯めぐり（傘貸出）', '18:30 宿で豪華ディナー'] },
+        { day: '2日目（日）☔雨天代替', items: ['10:00 城崎マリンワールド（屋内エリア中心）', '13:00 駅前の屋内食堂で海鮮ランチ', '14:30 お土産商店街でショッピング', '15:30 特急で帰路へ'] }
+      ]
+    },
+    {
+      id: 'shirahama',
+      name: '白浜温泉',
+      scores: { onsen: 4, food: 4, nature: 5, move: 2 },
+      normalPlan: [
+        { day: '1日目（土）', items: ['12:00 特急くろしおで白浜到着', '13:00 とれとれ市場で新鮮な海鮮ランチ', '15:00 千畳敷・三段壁のダイナミックな自然へ', '17:30 海を望む露天風呂付きホテル泊'] },
+        { day: '2日目（日）', items: ['10:00 白良浜を散策＆海辺カフェ', '12:00 紀州梅グルメ＆和歌山ラーメン', '14:00 崎の湯（海辺の絶景露天風呂）', '16:00 帰路へ'] }
+      ],
+      rainPlan: [
+        { day: '1日目（土）☔雨天代替', items: ['12:00 白浜到着・とれとれ市場（完全屋内）', '14:00 三段壁洞窟（雨でも濡れない絶景）', '16:00 ホテルで海を眺めながら温泉三昧', '18:30 和歌山グルメビュッフェ'] },
+        { day: '2日目（日）☔雨天代替', items: ['10:00 白浜エネルギーランド（屋内体験）', '12:30 屋内カフェで和歌山ラーメン＆スイーツ', '14:30 南方熊楠記念館＆お土産購入', '16:00 特急で帰路へ'] }
+      ]
+    }
+  ];
+
+  const MAX_POINTS = 5;
+
+  /* =========================================================
+     状態管理
+     ========================================================= */
+  let state = {
+    activeTab: 'plan',
+    scenario: '4th', // '4th' | 'all_blank' | 'deadline'
+    voteStatus: 'voting', // 'voting' | 'voted' | 'omakase' | 'all_blank' | 'auto_closed'
+    userPoints: { onsen: 0, food: 0, nature: 0, move: 0 },
+    anonWishes: ['朝はゆっくり出発したい！'],
+    rainMode: false
+  };
+
+  /* =========================================================
+     計算ロジック
+     ========================================================= */
+  function getUsedPoints() {
+    return Object.values(state.userPoints).reduce((a, b) => a + b, 0);
+  }
+
+  function computeWeights() {
+    if (state.voteStatus === 'all_blank') {
+      return {
+        weights: { onsen: 0.25, food: 0.25, nature: 0.25, move: 0.25 },
+        totalPt: 0,
+        votedCount: 4,
+        omakaseCount: 4
+      };
+    }
+
+    const includeUser = (state.voteStatus === 'voting' || state.voteStatus === 'voted');
+    let totalPt = 0;
+    const totals = {};
+    CRITERIA.forEach(c => {
+      const pt = c.basePt + (includeUser ? state.userPoints[c.id] : 0);
+      totals[c.id] = pt;
+      totalPt += pt;
+    });
+
+    const weights = {};
+    CRITERIA.forEach(c => {
+      weights[c.id] = totalPt > 0 ? totals[c.id] / totalPt : 0.25;
+    });
+
+    const votedCount = (state.voteStatus === 'voting' || state.voteStatus === 'auto_closed') ? 3 : 4;
+    const omakaseCount = state.voteStatus === 'omakase' ? 1 : 0;
+
+    return { weights, totalPt, votedCount, omakaseCount };
+  }
+
+  function computeRankedDestinations(weights) {
+    return DESTINATIONS.map(d => {
+      let weighted = 0;
+      let rawSum = 0;
+      CRITERIA.forEach(c => {
+        weighted += d.scores[c.id] * weights[c.id];
+        rawSum += d.scores[c.id];
+      });
+      const score100 = Math.round(weighted * 20 * 10) / 10;
+      return { ...d, score100, rawSum };
+    }).sort((a, b) => b.score100 - a.score100 || b.rawSum - a.rawSum);
+  }
+
+  /* =========================================================
+     描画ロジック
+     ========================================================= */
+  function renderPlan() {
+    const { weights, totalPt, votedCount, omakaseCount } = computeWeights();
+    const ranked = computeRankedDestinations(weights);
+    const topDest = ranked[0];
+    const usedPt = getUsedPoints();
+    const remPt = MAX_POINTS - usedPt;
+    const isFinalized = state.voteStatus !== 'voting';
+
+    // 1. 概要カード
+    const planBadge = document.getElementById('planStatusBadge');
+    const homeBadge = document.getElementById('homeSpringBadge');
+    const tripSub = document.getElementById('tripSubText');
+
+    if (isFinalized) {
+      planBadge.textContent = '合意形成完了';
+      planBadge.className = 'badge badge-solid';
+      homeBadge.textContent = '合意形成完了';
+      homeBadge.className = 'badge badge-solid';
+      tripSub.textContent = state.voteStatus === 'auto_closed'
+        ? '期限到達によりAIが自動集計しました（3 / 4人）'
+        : `4人全員の参加が完了しました（4 / 4人）`;
+    } else {
+      planBadge.textContent = '計画中';
+      planBadge.className = 'badge badge-white';
+      homeBadge.textContent = '計画中';
+      homeBadge.className = 'badge badge-white';
+      tripSub.textContent = '3人の希望が集まり、重みを投票中（3 / 4人）';
+    }
+
+    // 2. AIファシリテーターバナー
+    const aiBanner = document.getElementById('aiBanner');
+    const aiTag = document.getElementById('aiTag');
+    const aiMsg = document.getElementById('aiMsg');
+    aiBanner.classList.remove('urgent');
+
+    if (state.voteStatus === 'auto_closed') {
+      aiBanner.classList.add('urgent');
+      aiTag.textContent = '自動締切完了';
+      aiMsg.textContent = '投票期限（5/10 23:59）に達したため、幹事さんの代わりにAIが自動で締め切り・集計しました！未回答の方は自動でおまかせ扱いとなります。';
+    } else if (state.voteStatus === 'all_blank') {
+      aiTag.textContent = 'AI王道提案';
+      aiMsg.textContent = '4人全員が「みんなにおまかせ！」を選んだため、AIが全基軸を均等（各25%）で評価し、最もバランスの良い王道プランを提案しました！';
+    } else if (state.voteStatus === 'omakase') {
+      aiTag.textContent = '合意完了';
+      aiMsg.textContent = `ゆいさんの「おまかせ」を含め4人全員の参加が完了！みんなの基準に最も合う「${topDest.name}」に決まりました。`;
+    } else if (state.voteStatus === 'voted') {
+      aiTag.textContent = '合意完了';
+      aiMsg.textContent = `4人全員の投票を集計しました！みんなの重み付けで「${topDest.name}」が1位（${topDest.score100.toFixed(1)}点）に決定です。`;
+    } else {
+      aiTag.textContent = '自動進行中';
+      aiMsg.textContent = '期限まであと24時間です。未回答のゆいさん、5ptを配分するか「みんなにおまかせ！」を選んでね。';
+    }
+
+    // 3. 投票ステータス・持ち点
+    const voteBadge = document.getElementById('voteStatusBadge');
+    voteBadge.textContent = isFinalized ? '合意完了' : '投票受付中';
+    voteBadge.className = isFinalized ? 'badge badge-solid' : 'badge badge-sage';
+    document.getElementById('votedCount').textContent = votedCount;
+
+    const remPill = document.getElementById('remainingPill');
+    if (!isFinalized) {
+      remPill.textContent = `あなたの残り持ち点：${remPt} pt`;
+    } else if (state.voteStatus === 'omakase' || state.voteStatus === 'all_blank') {
+      remPill.textContent = 'おまかせ（白票）で参加';
+    } else if (state.voteStatus === 'auto_closed') {
+      remPill.textContent = '期限により自動締切';
+    } else {
+      remPill.textContent = '5 pt 配分済み';
+    }
+
+    // 4. 基軸リスト描画
+    const criteriaList = document.getElementById('criteriaList');
+    criteriaList.innerHTML = '';
+    CRITERIA.forEach((c, i) => {
+      const pct = Math.round(weights[c.id] * 100);
+      const uPt = state.userPoints[c.id];
+      const item = document.createElement('div');
+      item.className = 'criterion-item';
+
+      const stepperHtml = !isFinalized ? `
+        <div class="stepper">
+          <button type="button" class="step-btn" data-act="dec" data-id="${c.id}" ${uPt <= 0 ? 'disabled' : ''}>−</button>
+          <span class="step-val ${uPt > 0 ? 'has-pt' : ''}">${uPt}</span>
+          <button type="button" class="step-btn plus" data-act="inc" data-id="${c.id}" ${remPt <= 0 ? 'disabled' : ''}>＋</button>
+        </div>
+      ` : '';
+
+      item.innerHTML = `
+        <div class="criterion-top">
+          <div class="criterion-name-wrap">
+            <span class="criterion-num">基軸${i + 1}</span>
+            <span class="criterion-name">${c.label}</span>
+          </div>
+          <div class="criterion-right">
+            <span class="criterion-pct">${pct}%</span>
+            ${stepperHtml}
+          </div>
+        </div>
+        <div class="progress-track">
+          <div class="progress-bar" style="width:${pct}%"></div>
+        </div>
+      `;
+      criteriaList.appendChild(item);
+    });
+
+    // 算出根拠ノート
+    const weightNote = document.getElementById('weightNote');
+    if (state.voteStatus === 'all_blank') {
+      weightNote.textContent = '全員おまかせ（4名）のため、AIが各基軸を均等（25%）で算出';
+    } else {
+      const preview = (!isFinalized && usedPt > 0) ? '（あなたの配分をリアルタイム反映中）' : '';
+      weightNote.textContent = `重みは投票済み${votedCount}人（おまかせ${omakaseCount}名）の計${totalPt}ptから算出${preview}`;
+    }
+
+    // 匿名希望チップ
+    const anonChips = document.getElementById('anonChips');
+    anonChips.innerHTML = state.anonWishes.map(w => `<span class="anon-chip">💬 ${escapeHtml(w)}</span>`).join('');
+
+    // アクションボタン vs 完了バー
+    document.getElementById('voteActions').classList.toggle('hidden', isFinalized);
+    document.getElementById('votedBar').classList.toggle('hidden', !isFinalized);
+    if (!isFinalized) {
+      const btnSubmit = document.getElementById('btnSubmitVote');
+      btnSubmit.disabled = remPt !== 0;
+      btnSubmit.textContent = remPt === 0 ? 'この配分で投票する' : `残り${remPt}ptを配分して投票する`;
+    } else {
+      document.getElementById('votedBarText').textContent =
+        state.voteStatus === 'all_blank' ? '✓ 全員おまかせでAIが自動提案しました' :
+        state.voteStatus === 'auto_closed' ? '✓ AIが期限で自動締切しました' :
+        state.voteStatus === 'omakase' ? '✓ みんなにおまかせ！で参加しました' :
+        '✓ あなたの配分で投票しました';
+    }
+
+    // 5. 旅行先候補マトリクス描画
+    const matrixBody = document.getElementById('matrixBody');
+    matrixBody.innerHTML = '';
+    ranked.forEach((d, idx) => {
+      const isTop = idx === 0;
+      const tr = document.createElement('tr');
+      if (isTop) tr.className = 'is-top';
+      tr.innerHTML = `
+        <td>
+          ${isTop ? '<span class="crown-badge">👑 現在1位</span>' : `<span class="rank-num">${idx + 1}位</span>`}
+          ${d.name}
+        </td>
+        <td>${d.scores.onsen}</td>
+        <td>${d.scores.food}</td>
+        <td>${d.scores.nature}</td>
+        <td>${d.scores.move}</td>
+        <td>
+          <span class="score-main">${d.score100.toFixed(1)}点</span>
+          <span class="score-sub">単純合計 ${d.rawSum}点</span>
+        </td>
+      `;
+      matrixBody.appendChild(tr);
+    });
+
+    // AI解説
+    const topCrit = [...CRITERIA].sort((a, b) => weights[b.id] - weights[a.id])[0];
+    document.getElementById('aiReasonBox').innerHTML = state.voteStatus === 'all_blank'
+      ? `<strong>AI解説：</strong>全員おまかせのため全項目を均等評価。総合バランスとアクセスの良さで<strong>「${topDest.name}」</strong>が1位です。`
+      : `<strong>AI解説：</strong>現在もっとも重視されている「<strong>${topCrit.label}</strong>（${Math.round(weights[topCrit.id]*100)}%）」の評価が高い<strong>「${topDest.name}」</strong>が納得度1位です。`;
+
+    // 6. 合意形成ログ（幹事のアリバイ）
+    const alibiCard = document.getElementById('alibiCard');
+    alibiCard.classList.toggle('hidden', !isFinalized);
+    if (isFinalized) {
+      const voteNum = state.voteStatus === 'all_blank' ? 0 : (state.voteStatus === 'voted' ? 4 : 3);
+      const omaNum = state.voteStatus === 'all_blank' ? 4 : (state.voteStatus === 'voted' ? 0 : 1);
+      document.getElementById('alibiLogText').innerHTML =
+        `4人全員の参加（投票${voteNum}名・おまかせ${omaNum}名）により、クライテリアマトリクスで<strong>「${topDest.name}」</strong>（納得度 ${topDest.score100.toFixed(1)}点）に決定しました。<br><span style="font-size:11px;color:var(--text-sub);">※全員の合意ログとして自動保存され、後から「誰かが勝手に決めた」を防ぎます。</span>`;
+    }
+  }
+
+  /* =========================================================
+     モーダル描画（しおり・雨天代替案・割り勘）
+     ========================================================= */
+  function renderModal() {
+    const { weights } = computeWeights();
+    const topDest = computeRankedDestinations(weights)[0];
+    document.getElementById('modalTitle').textContent = `${topDest.name} 1泊2日プラン`;
+
+    const btnRain = document.getElementById('btnRainToggle');
+    btnRain.classList.toggle('active', state.rainMode);
+    document.getElementById('rainToggleState').textContent = state.rainMode ? 'ON（適用中）' : 'OFF';
+
+    const planData = state.rainMode ? topDest.rainPlan : topDest.normalPlan;
+    const timelineEl = document.getElementById('modalTimeline');
+    timelineEl.innerHTML = planData.map(day => `
+      <div class="timeline-card">
+        <h4 class="timeline-day">${day.day}</h4>
+        <ul class="timeline-list">
+          ${day.items.map(it => `<li><span class="timeline-dot"></span><span>${it}</span></li>`).join('')}
+        </ul>
+      </div>
+    `).join('');
+  }
+
+  /* =========================================================
+     カレンダー描画（2024年5月）
+     ========================================================= */
+  function renderCalendar() {
+    const grid = document.getElementById('calendarGrid');
+    const dows = ['月', '火', '水', '木', '金', '土', '日'];
+    let html = dows.map((d, i) => `<div class="cal-dow ${i===5?'sat':''} ${i===6?'sun':''}">${d}</div>`).join('');
+    // 2024年5月1日は水曜日（月曜始まりなので前月29, 30）
+    const days = [
+      { d: 29, muted: true }, { d: 30, muted: true },
+      ...Array.from({ length: 31 }, (_, i) => ({ d: i + 1, muted: false })),
+      { d: 1, muted: true }, { d: 2, muted: true }
+    ];
+    days.forEach(item => {
+      let cls = 'cal-day';
+      let dot = '';
+      if (item.muted) cls += ' muted';
+      else if (item.d === 18) { cls += ' trip-day'; dot = '<span class="cal-dot"></span>'; }
+      else if (item.d === 19) { cls += ' trip-day-sub'; dot = '<span class="cal-dot"></span>'; }
+      else if (item.d === 10) { dot = '<span class="cal-dot" style="background:#C53939;"></span>'; }
+      html += `<div class="${cls}"><span>${item.d}</span>${dot}</div>`;
+    });
+    grid.innerHTML = html;
+  }
+
+  /* =========================================================
+     ユーティリティ（タブ切替・コピー・トースト）
+     ========================================================= */
+  function switchTab(tabName) {
+    state.activeTab = tabName;
+    ['home', 'plan', 'todo', 'calendar'].forEach(t => {
+      document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tabName);
+    });
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.tab === tabName);
+    });
+  }
+
+  function setDemoActive(btnId) {
+    document.querySelectorAll('.demo-btn').forEach(b => b.classList.remove('active'));
+    const target = document.getElementById(btnId);
+    if (target) target.classList.add('active');
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+  }
+
+  function copyInviteUrl() {
+    const temp = document.createElement('input');
+    temp.value = 'https://tabiji-null.app/plan/spring-trip-2024';
+    document.body.appendChild(temp);
+    temp.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(temp);
+    showToast('招待URLをコピーしました（LINEに貼るだけで参加できます）');
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  }
+
+  /* =========================================================
+     イベントリスナー
+     ========================================================= */
+  // ナビゲーション
+  document.querySelectorAll('.nav-tab').forEach(btn => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+  document.getElementById('brandLogo').addEventListener('click', () => switchTab('home'));
+  document.getElementById('backToHomeBtn').addEventListener('click', () => switchTab('home'));
+  document.getElementById('homeCardSpring').addEventListener('click', () => switchTab('plan'));
+
+  // LINE URL共有
+  document.getElementById('btnShareLine').addEventListener('click', copyInviteUrl);
+
+  // ポイント配分（＋ / −）
+  document.getElementById('criteriaList').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-act]');
+    if (!btn || state.voteStatus !== 'voting') return;
+    const id = btn.dataset.id;
+    const act = btn.dataset.act;
+    if (act === 'inc' && getUsedPoints() < MAX_POINTS) {
+      state.userPoints[id]++;
+      renderPlan();
+    } else if (act === 'dec' && state.userPoints[id] > 0) {
+      state.userPoints[id]--;
+      renderPlan();
+    }
+  });
+
+  // 匿名希望案の追加
+  document.getElementById('btnAddAnon').addEventListener('click', () => {
+    const input = document.getElementById('anonInput');
+    const val = input.value.trim();
+    if (!val) return;
+    state.anonWishes.push(val);
+    input.value = '';
+    renderPlan();
+    showToast('匿名で希望案を追加しました');
+  });
+
+  // 投票確定 / おまかせ / やり直し
+  document.getElementById('btnSubmitVote').addEventListener('click', () => {
+    if (getUsedPoints() !== MAX_POINTS) return;
+    state.voteStatus = 'voted';
+    renderPlan();
+    showToast('投票が完了しました！合意形成ログが記録されました');
+  });
+
+  document.getElementById('btnOmakase').addEventListener('click', () => {
+    state.userPoints = { onsen: 0, food: 0, nature: 0, move: 0 };
+    state.voteStatus = 'omakase';
+    renderPlan();
+    showToast('「みんなにおまかせ！」で参加しました');
+  });
+
+  document.getElementById('btnRevote').addEventListener('click', () => {
+    state.voteStatus = 'voting';
+    setDemoActive('demo4th');
+    renderPlan();
+    showToast('投票をやり直せます');
+  });
+
+  // モーダル操作
+  document.getElementById('btnOpenItinerary').addEventListener('click', () => {
+    renderModal();
+    document.getElementById('itineraryModal').classList.remove('hidden');
+  });
+
+  document.getElementById('btnCloseModal').addEventListener('click', () => {
+    document.getElementById('itineraryModal').classList.add('hidden');
+  });
+
+  document.getElementById('itineraryModal').addEventListener('click', e => {
+    if (e.target.id === 'itineraryModal') {
+      document.getElementById('itineraryModal').classList.add('hidden');
+    }
+  });
+
+  document.getElementById('btnRainToggle').addEventListener('click', () => {
+    state.rainMode = !state.rainMode;
+    renderModal();
+    showToast(state.rainMode ? '雨天・予定変更時のAI代替案に切り替えました' : '通常プランに戻しました');
+  });
+
+  // 割り勘シミュレーター
+  document.getElementById('totalCostInput').addEventListener('input', e => {
+    const total = Math.max(0, Number(e.target.value) || 0);
+    const per = Math.round(total / 4);
+    document.getElementById('perPersonCost').textContent = `${per.toLocaleString()} 円`;
+  });
+
+  // デモコントロールバー
+  document.getElementById('demo4th').addEventListener('click', () => {
+    state.voteStatus = 'voting';
+    state.userPoints = { onsen: 0, food: 0, nature: 0, move: 0 };
+    setDemoActive('demo4th');
+    switchTab('plan');
+    renderPlan();
+    showToast('シナリオ：4人目として投票（残り5ptを配分してください）');
+  });
+
+  document.getElementById('demoAllBlank').addEventListener('click', () => {
+    state.voteStatus = 'all_blank';
+    state.userPoints = { onsen: 0, food: 0, nature: 0, move: 0 };
+    setDemoActive('demoAllBlank');
+    switchTab('plan');
+    renderPlan();
+    showToast('シナリオ：全員おまかせ（白票）→ AIが王道コースを自動提案');
+  });
+
+  document.getElementById('demoDeadline').addEventListener('click', () => {
+    state.voteStatus = 'auto_closed';
+    state.userPoints = { onsen: 0, food: 0, nature: 0, move: 0 };
+    setDemoActive('demoDeadline');
+    switchTab('plan');
+    renderPlan();
+    showToast('シナリオ：AI自動締切・リマインド（幹事の催促不要）');
+  });
+
+  document.getElementById('demoReset').addEventListener('click', () => {
+    state.voteStatus = 'voting';
+    state.userPoints = { onsen: 0, food: 0, nature: 0, move: 0 };
+    state.anonWishes = ['朝はゆっくり出発したい！'];
+    state.rainMode = false;
+    document.getElementById('itineraryModal').classList.add('hidden');
+    setDemoActive('demo4th');
+    switchTab('plan');
+    renderPlan();
+    showToast('初期状態にリセットしました');
+  });
+
+  // 初期描画
+  renderCalendar();
+  renderPlan();
+</script>
+</body>
+</html>
