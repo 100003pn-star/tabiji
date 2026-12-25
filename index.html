@@ -835,15 +835,131 @@
     .osaka-label { font-size: 10px; color: var(--text-sub); font-weight: 600; }
     .osaka-val { font-size: 13px; font-weight: 700; color: var(--text-main); margin-top: 2px; }
 
-    .booked-item {
-      background: #fff;
-      border: 1px solid var(--border-light);
-      border-left: 4px solid var(--accent);
+    /* NOW: Live Current Activity Card */
+    .now-card {
+      background: linear-gradient(160deg, #EDF3EE 0%, #FFFFFF 100%);
+      border: 1.5px solid var(--accent-mid);
       border-radius: var(--radius-md);
-      padding: 12px;
+      padding: 12px 14px;
       display: flex;
       flex-direction: column;
+      gap: 8px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .now-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .now-live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      letter-spacing: 0.04em;
+    }
+
+    .now-pulse {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #7DF9A8;
+      animation: nowPulse 1.6s infinite;
+    }
+
+    @keyframes nowPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.75); }
+    }
+
+    .now-controls {
+      display: flex;
+      align-items: center;
       gap: 4px;
+    }
+
+    .now-ctrl-btn {
+      min-width: 32px;
+      min-height: 32px;
+      padding: 0 8px;
+      border-radius: 8px;
+      background: #fff;
+      border: 1px solid var(--border-sage);
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .now-ctrl-btn:active { background: var(--bg-sage-deep); }
+
+    .now-detail-box {
+      background: #fff;
+      border: 1px solid var(--border-light);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 12px;
+    }
+
+    .now-next-preview {
+      font-size: 11px;
+      color: var(--text-sub);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding-top: 2px;
+    }
+
+    .now-progress-track {
+      width: 100%;
+      height: 4px;
+      background: #DCE7DE;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .now-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      border-radius: 999px;
+    }
+
+    .now-progress-fill.running {
+      animation: nowFill 6.5s linear forwards;
+    }
+
+    @keyframes nowFill {
+      from { width: 0%; }
+      to { width: 100%; }
+    }
+
+    .itin-lock-card {
+      background: #fff;
+      border: 1.5px dashed var(--border-sage);
+      border-radius: var(--radius-xl);
+      padding: 36px 20px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      box-shadow: var(--shadow-card);
     }
 
     .h-scroll {
@@ -932,6 +1048,13 @@
       display: flex;
       flex-direction: column;
       gap: 6px;
+      transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+    }
+
+    .timeline-item.is-now {
+      background: var(--bg-sage);
+      border: 1.5px solid var(--accent-mid);
+      box-shadow: 0 4px 12px rgba(31, 95, 62, 0.1);
     }
 
     .timeline-head {
@@ -1169,9 +1292,9 @@
     </div>
     <div class="demo-grid">
       <button type="button" class="demo-btn active" data-demo="step1">Step 1: 基準募集</button>
-      <button type="button" class="demo-btn" data-demo="step2">Step 2: 投票中 (3/4人)</button>
+      <button type="button" class="demo-btn" data-demo="step2">Step 2: 投票中 (ロック)</button>
       <button type="button" class="demo-btn" data-demo="all_blank">全員おまかせ (白票)</button>
-      <button type="button" class="demo-btn" data-demo="finalized">投票完了・確定</button>
+      <button type="button" class="demo-btn" data-demo="finalized">プラン確定 (しおり解放)</button>
     </div>
   </div>
 
@@ -1340,135 +1463,156 @@
             <button type="button" id="btnEditMyVote" style="font-size:11px;color:var(--text-sub);text-decoration:underline;min-height:36px;">やり直す</button>
           </div>
           <button type="button" id="btnGoItinerary" class="btn-primary">
-            <span>1位のプランでしおりを見る →</span>
+            <span id="btnGoItineraryLabel">このプランで確定してしおりを作成する →</span>
           </button>
         </div>
       </div>
 
-      <!-- DESTINATION RANKING & MATRIX (Visible in Step 2) -->
+      <!-- STEP 2 MATRIX SECTION: 旅行先候補マトリクス -->
       <div id="matrixSection" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
         <div class="section-head" style="margin-bottom:0;">
-          <h2 class="section-title">旅行先候補ランキング（リアルタイム）</h2>
-          <span style="font-size:10px;color:var(--text-muted);">タップで内訳を表示</span>
+          <h2 class="section-title">旅行先候補マトリクス（納得度順）</h2>
+          <span class="badge badge-sage">リアルタイム連動</span>
         </div>
 
-        <!-- All-Abstain Transparency Box -->
-        <div id="allBlankExplainBox" class="card hidden" style="background:#FFFBF2;border-color:#F0D6A3;">
-          <div style="font-size:12px;font-weight:700;color:var(--warn-amber);margin-bottom:4px;">
-            ⚖️ 全員おまかせ（白票）時の点数差の理由
-          </div>
-          <p id="allBlankExplainText" style="font-size:11px;color:var(--text-main);margin:0;line-height:1.55;"></p>
+        <!-- All-Abstain Explanation Box -->
+        <div id="allBlankExplainBox" class="hidden" style="background:var(--warn-bg);border:1px solid #F2D2A9;border-radius:12px;padding:12px;font-size:11px;color:var(--text-main);line-height:1.55;">
+          <strong style="color:var(--warn-amber);display:block;margin-bottom:4px;">💡 全員おまかせ時に点数差がつく理由</strong>
+          <div id="allBlankExplainText"></div>
         </div>
 
         <!-- Ranked Destination Cards -->
         <div id="destCardsList" style="display:flex;flex-direction:column;gap:10px;"></div>
 
-        <!-- Compact Sticky-Column Matrix Table -->
-        <div>
-          <div style="font-size:11px;font-weight:700;color:var(--text-sub);margin-bottom:6px;">
-            項目別スコア比較表（各5点満点・横スクロール可）
-          </div>
-          <div class="matrix-scroll">
-            <table class="matrix-table">
-              <thead id="matrixHead"></thead>
-              <tbody id="matrixBody"></tbody>
-            </table>
-          </div>
+        <!-- Sticky-Column Matrix Table -->
+        <div class="matrix-scroll">
+          <table class="matrix-table">
+            <thead id="matrixHead"></thead>
+            <tbody id="matrixBody"></tbody>
+          </table>
         </div>
       </div>
     </section>
 
-    <!-- ==================== VIEW 3: しおり (1位のみ自動表示) ==================== -->
+    <!-- ==================== VIEW 3: しおり (確定後のみ解放) ==================== -->
     <section id="view-itinerary" class="view-section hidden">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--bg-sage);padding:8px 12px;border-radius:10px;border:1px solid var(--border-sage);">
-        <span style="font-size:11px;font-weight:700;color:var(--accent);">👑 マトリクス1位を自動表示中</span>
-        <span style="font-size:10px;color:var(--text-sub);">順位が変わると自動更新</span>
-      </div>
-
-      <!-- Hero Card -->
-      <div class="hero-card" id="itinHero">
-        <img id="itinHeroImg" class="hero-img" alt="旅行先の写真" onerror="this.style.display='none'" />
-        <div class="hero-overlay"></div>
-        <div class="hero-content">
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <span class="badge badge-solid" style="background:rgba(31,95,62,0.92);">出発まであと 8日！</span>
-            <span class="badge" style="background:rgba(255,255,255,0.22);color:#fff;backdrop-filter:blur(4px);">5/18(土)〜19(日)</span>
-          </div>
-          <h1 id="itinTitle" style="font-size:22px;font-weight:700;margin:2px 0 0;">有馬温泉 1泊2日</h1>
-          <p id="itinTagline" style="font-size:12px;margin:0;opacity:0.92;"></p>
-        </div>
-      </div>
-
-      <!-- Osaka Station Departure & Return Card -->
-      <div class="osaka-card">
-        <div style="display:flex;align-items:center;justify-content:space-between;">
-          <strong style="font-size:13px;color:var(--accent);">🚉 JR大阪駅 発着スケジュール</strong>
-          <span class="badge badge-sage" id="itinTransportBadge">高速バス</span>
-        </div>
-        <div style="font-size:12px;font-weight:700;color:var(--text-main);" id="itinMeetSpot"></div>
-        <div class="osaka-grid">
-          <div class="osaka-cell">
-            <div class="osaka-label">集合 / 出発（1日目）</div>
-            <div class="osaka-val" id="itinDepTime"></div>
-          </div>
-          <div class="osaka-cell">
-            <div class="osaka-label">現地到着（1日目）</div>
-            <div class="osaka-val" id="itinArrTime"></div>
-          </div>
-          <div class="osaka-cell" style="grid-column:1 / -1;">
-            <div class="osaka-label">JR大阪駅 帰着予定（2日目）</div>
-            <div class="osaka-val" id="itinRetTime"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Booked Items Section -->
-      <div>
-        <div class="section-head">
-          <h2 class="section-title">予約済みアイテム（割り勘と連動）</h2>
-          <span class="badge badge-solid" style="font-size:10px;">予約完了</span>
-        </div>
-        <div id="itinBookedList" style="display:flex;flex-direction:column;gap:8px;"></div>
-      </div>
-
-      <!-- Local Gourmet & Spots Horizontal Scroll -->
-      <div>
-        <div class="section-head">
-          <h2 class="section-title">🍽 ご当地グルメ ＆ 📸 映えスポット</h2>
-        </div>
-        <div id="itinSpotsScroll" class="h-scroll"></div>
-      </div>
-
-      <!-- Souvenirs & Tips -->
-      <div class="card-sage">
-        <div style="font-size:12px;font-weight:700;color:var(--accent);margin-bottom:6px;">🎁 お土産・プチ情報</div>
-        <ul id="itinTipsList" style="margin:0;padding-left:18px;font-size:12px;color:var(--text-main);display:flex;flex-direction:column;gap:4px;"></ul>
-      </div>
-
-      <!-- Rainy Day AI Alternative Switch -->
-      <div class="rain-switch-row" id="rainSwitchRow" role="button" tabindex="0">
-        <div>
-          <div style="font-size:13px;font-weight:700;">☔ 雨天時のAI代替案</div>
-          <div style="font-size:11px;color:var(--text-sub);">屋外の予定を屋内スポットへ自動切替</div>
-        </div>
-        <div class="toggle-pill" id="rainTogglePill"><div class="toggle-knob"></div></div>
-      </div>
-
-      <!-- Day 1 & Day 2 Timeline -->
-      <div>
-        <div class="section-head">
-          <h2 class="section-title">タイムライン（タップで詳細メモ）</h2>
-        </div>
-        <div id="itinTimeline" style="display:flex;flex-direction:column;gap:12px;"></div>
-      </div>
-
-      <!-- Affiliate CTA -->
-      <div class="card" style="display:flex;flex-direction:column;gap:8px;">
-        <div style="font-size:13px;font-weight:700;">まだ予約していない体験を追加する</div>
-        <button type="button" class="btn-primary" id="btnAffiliateBook">
-          現地アクティビティを予約（アソビュー）
+      <!-- Locked State (Before Plan Confirmation) -->
+      <div id="itinLockedView" class="itin-lock-card">
+        <div style="width:56px;height:56px;border-radius:50%;background:var(--bg-sage);display:flex;align-items:center;justify-content:center;font-size:26px;">🔒</div>
+        <h2 style="font-size:17px;font-weight:700;margin:0;">プラン確定後にしおりが自動生成されます</h2>
+        <p id="itinLockStatusText" style="font-size:12px;color:var(--text-sub);margin:0;line-height:1.6;">
+          現在は「Step 1：価値基準の募集」の途中です。プランタブで投票を完了し、行き先を確定させるとここに旅のしおりが表示されます。
+        </p>
+        <button type="button" class="btn-primary" id="btnLockBackPlan" style="margin-top:4px;">
+          プランタブへ戻る →
         </button>
-        <p style="font-size:10px;color:var(--text-muted);margin:0;">※提携先からの送客手数料（3%）で運営しているため、アプリは完全無料で使えます。</p>
+      </div>
+
+      <!-- Unlocked State (After Plan Confirmation) -->
+      <div id="itinUnlockedView" class="hidden" style="display:flex;flex-direction:column;gap:16px;">
+        <!-- Hero Card -->
+        <div class="hero-card" id="itinHero">
+          <img id="itinHeroImg" class="hero-img" alt="旅行先の写真" onerror="this.style.display='none'" />
+          <div class="hero-overlay"></div>
+          <div class="hero-content">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <span class="badge badge-solid" style="background:rgba(31,95,62,0.92);">出発まであと 8日！</span>
+              <span class="badge" style="background:rgba(255,255,255,0.22);color:#fff;backdrop-filter:blur(4px);">5/18(土)〜19(日)</span>
+            </div>
+            <h1 id="itinTitle" style="font-size:22px;font-weight:700;margin:2px 0 0;">有馬温泉 1泊2日</h1>
+            <p id="itinTagline" style="font-size:12px;margin:0;opacity:0.92;"></p>
+          </div>
+        </div>
+
+        <!-- Osaka Station Departure + NOW Live Auto-Switching Card -->
+        <div class="osaka-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <strong style="font-size:13px;color:var(--accent);">🚉 JR大阪駅 発着スケジュール</strong>
+            <span class="badge badge-sage" id="itinTransportBadge">高速バス</span>
+          </div>
+          <div class="osaka-grid">
+            <div class="osaka-cell">
+              <div class="osaka-label">集合 / 出発（1日目）</div>
+              <div class="osaka-val" id="itinDepTime"></div>
+            </div>
+            <div class="osaka-cell">
+              <div class="osaka-label">JR大阪駅 帰着（2日目）</div>
+              <div class="osaka-val" id="itinRetTime"></div>
+            </div>
+          </div>
+
+          <!-- NOW: Live Current Activity Box -->
+          <div class="now-card" id="nowCard">
+            <div class="now-header">
+              <span class="now-live-badge"><span class="now-pulse"></span> NOW：今の時点でしていること</span>
+              <div class="now-controls">
+                <button type="button" class="now-ctrl-btn" id="btnNowPrev" aria-label="前の予定">◀</button>
+                <button type="button" class="now-ctrl-btn" id="btnNowToggle" aria-label="自動切替">⏸ 自動</button>
+                <button type="button" class="now-ctrl-btn" id="btnNowNext" aria-label="次の予定">▶</button>
+              </div>
+            </div>
+
+            <div style="display:flex;align-items:baseline;gap:8px;">
+              <span id="nowDayTime" style="font-size:12px;font-weight:700;color:var(--accent);white-space:nowrap;">1日目 09:10</span>
+              <strong id="nowTitle" style="font-size:15px;line-height:1.35;">JR大阪駅 桜橋口 集合</strong>
+            </div>
+
+            <div class="now-detail-box">
+              <div><strong style="color:var(--accent);">📍 場所・目印：</strong><span id="nowSpot"></span></div>
+              <div><strong style="color:var(--accent);">📋 やること詳細：</strong><span id="nowDetail"></span></div>
+              <div style="color:var(--text-sub);font-size:11px;"><strong>💡 メモ・持ち物：</strong><span id="nowNote"></span></div>
+            </div>
+
+            <div class="now-next-preview">
+              <span id="nowNextText" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">次の予定：...</span>
+              <span id="nowCounter" style="font-weight:700;color:var(--accent);flex-shrink:0;">1 / 8</span>
+            </div>
+
+            <div class="now-progress-track">
+              <div class="now-progress-fill" id="nowProgressFill"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Local Gourmet & Spots Horizontal Scroll -->
+        <div>
+          <div class="section-head">
+            <h2 class="section-title">🍽 ご当地グルメ ＆ 📸 映えスポット</h2>
+          </div>
+          <div id="itinSpotsScroll" class="h-scroll"></div>
+        </div>
+
+        <!-- Souvenirs & Tips -->
+        <div class="card-sage">
+          <div style="font-size:12px;font-weight:700;color:var(--accent);margin-bottom:6px;">🎁 お土産・プチ情報</div>
+          <ul id="itinTipsList" style="margin:0;padding-left:18px;font-size:12px;color:var(--text-main);display:flex;flex-direction:column;gap:4px;"></ul>
+        </div>
+
+        <!-- Rainy Day AI Alternative Switch -->
+        <div class="rain-switch-row" id="rainSwitchRow" role="button" tabindex="0">
+          <div>
+            <div style="font-size:13px;font-weight:700;">☔ 雨天時のAI代替案</div>
+            <div style="font-size:11px;color:var(--text-sub);">屋外の予定を屋内スポットへ自動切替</div>
+          </div>
+          <div class="toggle-pill" id="rainTogglePill"><div class="toggle-knob"></div></div>
+        </div>
+
+        <!-- Day 1 & Day 2 Timeline -->
+        <div>
+          <div class="section-head">
+            <h2 class="section-title">タイムライン（タップでNOWに切替）</h2>
+          </div>
+          <div id="itinTimeline" style="display:flex;flex-direction:column;gap:12px;"></div>
+        </div>
+
+        <!-- Affiliate CTA -->
+        <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+          <div style="font-size:13px;font-weight:700;">まだ予約していない体験を追加する</div>
+          <button type="button" class="btn-primary" id="btnAffiliateBook">
+            現地アクティビティを予約（アソビュー）
+          </button>
+          <p style="font-size:10px;color:var(--text-muted);margin:0;">※提携先からの送客手数料（3%）で運営しているため、アプリは完全無料で使えます。</p>
+        </div>
       </div>
     </section>
 
@@ -1543,7 +1687,7 @@
     </button>
     <button type="button" class="bnav-item" data-tab="itinerary">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
-      <span>しおり</span>
+      <span><span id="navItinLock">🔒 </span>しおり</span>
     </button>
     <button type="button" class="bnav-item" data-tab="split">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
@@ -1649,16 +1793,17 @@
       tips: ['手焼き「なま炭酸せんべい」は賞味期限5秒！', '温泉街は坂道が多いのでスニーカーがおすすめ。'],
       timeline: [
         { day: '1日目（土）', items: [
-          { time: '09:10', title: 'JR大阪駅 桜橋口バスターミナル集合', memo: 'あやが乗車QRをまとめて提示します。' },
-          { time: '10:35', title: '有馬温泉着・宿に荷物を預ける', memo: 'チェックイン前でもフロント預かりOK。' },
-          { time: '12:00', title: 'くつろぎ家で釜めしランチ（予約済）', memo: 'さき名義で予約済み。' },
-          { time: '14:00', title: '湯本坂で食べ歩き＆カフェ巡り', memo: '炭酸せんべい・有馬サイダーが人気。', rainTitle: '有馬玩具博物館＆屋内足湯カフェ（雨天代替）' },
-          { time: '15:30', title: '有馬グランドホテル チェックイン', memo: 'みさき名義。金泉・銀泉を満喫！' }
+          { time: '09:10', title: 'JR大阪駅 桜橋口 集合・点呼', spot: 'JR大阪駅 桜橋口「JR高速バスターミナル」3番のりば', detail: '4人揃ったら乗車QRコードを確認してバスへ乗車します。', memo: 'あやが4名分の乗車QRをまとめて提示します。' },
+          { time: '09:30', title: '高速バス出発（有馬エクスプレス号）', spot: '大阪駅発 → 有馬温泉行き直行バス', detail: '乗り換えなしで約1時間の快適移動。車内で食べ歩きのお店をチェック！', memo: '予約番号：HB-30291（あや立替）' },
+          { time: '10:35', title: '有馬温泉着・宿に荷物を預ける', spot: '有馬温泉バスターミナル → 有馬グランドホテル', detail: '到着後すぐに宿のフロントへ大きな荷物を預けて身軽になります。', memo: 'チェックイン前でも無料で預かりOK。' },
+          { time: '12:00', title: 'くつろぎ家で釜めしランチ', spot: '有馬温泉街 湯本坂エリア「くつろぎ家」', detail: '名物の鯛や山菜の釜めしを堪能。4名席を予約済みです。', memo: '予約番号：TB-5519（さき名義）' },
+          { time: '14:00', title: '湯本坂で食べ歩き＆カフェ巡り', spot: '湯本坂・竹中肉店・炭酸せんべい本舗', detail: '揚げたて神戸牛コロッケや賞味期限5秒の「なま炭酸せんべい」を食べ歩き！', memo: '現金（小銭）を少し持っておくとスムーズ。', rainTitle: '有馬玩具博物館＆屋内足湯カフェ（雨天代替）' },
+          { time: '15:30', title: '有馬グランドホテル チェックイン', spot: '有馬グランドホテル フロント', detail: 'お部屋でひと息ついたら、名物の金泉・銀泉の大浴場と露天風呂へ！', memo: '予約番号：JR-884210（みさき名義・1泊2食付）' }
         ]},
         { day: '2日目（日）', items: [
-          { time: '10:00', title: 'チェックアウト＆ロープウェーで絶景へ', memo: '山頂テラスで記念撮影。', rainTitle: '太閤の湯（屋内温泉テーマパーク）でゆったり（雨天代替）' },
-          { time: '13:30', title: 'お土産購入＆明石焼きランチ', memo: '有馬山椒や炭酸せんべいをゲット。' },
-          { time: '16:10', title: '高速バスで大阪へ（17:15着）', memo: '渋滞考慮で少し余裕あり。' }
+          { time: '10:00', title: 'チェックアウト＆ロープウェーで絶景へ', spot: '六甲有馬ロープウェー 有馬温泉駅', detail: '空中散歩で六甲山頂へ。新緑のパノラマテラスで4人の記念撮影！', memo: '羽織りものが1枚あると安心。', rainTitle: '太閤の湯（屋内温泉テーマパーク）でゆったり（雨天代替）' },
+          { time: '13:30', title: 'お土産購入＆明石焼きランチ', spot: '有馬温泉駅周辺のお土産通り', detail: '有馬山椒や炭酸せんべいを購入し、ふわふわの明石焼きでランチ。', memo: '15:50にはバスターミナルへ移動開始。' },
+          { time: '16:10', title: '高速バスで大阪へ（17:15 JR大阪駅着）', spot: '有馬温泉発 → JR大阪駅 桜橋口 帰着・解散', detail: '帰りのバスで割り勘精算を確認。17:15頃に大阪駅で解散予定です。', memo: 'お疲れ様でした！' }
         ]}
       ]
     },
@@ -1686,16 +1831,16 @@
       tips: ['運転交代用に免許証を忘れずに！', '淡路SAの観覧車と玉ねぎスープ試飲が定番。'],
       timeline: [
         { day: '1日目（土）', items: [
-          { time: '08:45', title: 'JR大阪駅 レンタカー店舗前集合', memo: 'あや・みさきが運転担当。' },
-          { time: '10:30', title: '明石海峡大橋を渡って淡路SAで休憩', memo: '橋をバックに集合写真！' },
-          { time: '12:00', title: '海辺テラスで淡路牛ランチ（予約済）', memo: 'さき名義。', rainTitle: '屋内海景レストランで淡路牛＆海鮮（雨天代替）' },
-          { time: '14:30', title: 'あわじ花さじきで絶景散策', memo: '春の菜の花・ポピーが見頃。', rainTitle: '淡路夢舞台・屋内温室＆香り館体験（雨天代替）' },
-          { time: '17:00', title: 'オーシャンビュー温泉宿チェックイン', memo: '夕日を見ながら温泉へ。' }
+          { time: '08:45', title: 'JR大阪駅 レンタカー店舗前 集合', spot: 'JR大阪駅 御堂筋南口「トヨタレンタカー大阪駅前店」', detail: '受付・車の傷チェックを済ませて09:00に出発します。', memo: '運転担当（あや・みさき）は免許証必須！' },
+          { time: '10:30', title: '明石海峡大橋を渡って淡路SAで休憩', spot: '淡路サービスエリア（下り）展望テラス', detail: '名物の玉ねぎスープ試飲＆明石海峡大橋をバックに集合写真！', memo: 'ETCカードはあやが持参。' },
+          { time: '12:00', title: '海辺テラスで淡路牛ランチ', spot: '西海岸エリア「ミエレ」テラス席', detail: '海を目の前に淡路牛バーガーと地元野菜のランチを満喫。', memo: '予約番号：ML-1102（さき名義）', rainTitle: '屋内海景レストランで淡路牛＆海鮮（雨天代替）' },
+          { time: '14:30', title: 'あわじ花さじきで絶景散策', spot: '兵庫県立公園 あわじ花さじき', detail: '海と花畑が広がる絶景スポットを散策＆映え写真をたくさん撮影！', memo: '風が強いので帽子や髪留めがあると便利。', rainTitle: '淡路夢舞台・屋内温室＆香り館体験（雨天代替）' },
+          { time: '17:00', title: 'オーシャンビュー温泉宿チェックイン', spot: '淡路島西海岸 海辺の温泉宿', detail: '瀬戸内海に沈む夕日を眺めながら温泉に入り、海鮮会席を堪能。', memo: '予約番号：RK-992014（みさき名義）' }
         ]},
         { day: '2日目（日）', items: [
-          { time: '10:30', title: '海沿いカフェ巡り＆パンケーキ', memo: '海を望むブランコで写真撮影。', rainTitle: 'たこせんべいの里（屋内試食＆お土産）（雨天代替）' },
-          { time: '13:30', title: '道の駅うずしおで生しらす丼', memo: '玉ねぎキャッチャーも挑戦！' },
-          { time: '16:30', title: '大阪駅へ向けて出発（18:00帰着）', memo: 'ガソリン満タン返却。' }
+          { time: '10:30', title: '海沿いカフェ巡り＆パンケーキ', spot: '幸せのパンケーキ 淡路島リゾート', detail: '海を望むブランコや階段で写真撮影＆ふわふわパンケーキ。', memo: '人気店なので早めの到着がベスト。', rainTitle: 'たこせんべいの里（屋内試食＆お土産）（雨天代替）' },
+          { time: '13:30', title: '道の駅うずしおで生しらす丼', spot: '道の駅うずしお（南あわじ）', detail: '名物の生しらす丼と玉ねぎキャッチャーに挑戦してお土産購入！', memo: '16:30には帰路へ出発。' },
+          { time: '16:30', title: '大阪駅へ向けて出発（18:00 帰着）', spot: '淡路島発 → JR大阪駅前 レンタカー返却・解散', detail: '大阪駅近くでガソリン満タン返却し、18:00頃に解散予定。', memo: '高速代・ガソリン代を割り勘に追加！' }
         ]}
       ]
     },
@@ -1723,15 +1868,15 @@
       tips: ['特急車内用に大阪駅で駅弁・カフェ調達推奨！', '外湯めぐりパスはチェックイン時に配布。'],
       timeline: [
         { day: '1日目（土）', items: [
-          { time: '08:50', title: 'JR大阪駅 3番ホーム集合（特急乗車）', memo: '車内でおしゃべりタイム。' },
-          { time: '11:50', title: '城崎温泉駅着・海鮮丼ランチ（予約済）', memo: 'さき名義。' },
-          { time: '14:30', title: '旅館チェックイン＆色浴衣にお着替え', memo: 'みさき名義。' },
-          { time: '15:30', title: '7つの外湯めぐり＆柳並木散策', memo: '御所の湯・一の湯がおすすめ。', rainTitle: '傘レンタルで風情ある外湯＆城崎文芸館（雨天代替）' }
+          { time: '08:50', title: 'JR大阪駅 3番ホーム 集合', spot: 'JR大阪駅 中央口「特急こうのとり」3番ホーム', detail: '09:05発の特急に乗車！車内で楽しむ駅弁やコーヒーを買っておこう。', memo: '予約番号：E5-61820（あや立替・指定席4名）' },
+          { time: '11:50', title: '城崎温泉駅着・海鮮丼ランチ', spot: '城崎温泉駅前「海中苑」', detail: '日本海の新鮮な海鮮丼でランチ。駅前の観光案内所で荷物配送も可。', memo: '予約番号：TB-9081（さき名義）' },
+          { time: '14:30', title: '旅館チェックイン＆色浴衣にお着替え', spot: '城崎温泉 伝統旅館 フロント', detail: 'お気に入りの色浴衣を選んで着替え、外湯めぐりパスを受け取ります。', memo: '予約番号：JR-773109（みさき名義）' },
+          { time: '15:30', title: '7つの外湯めぐり＆柳並木散策', spot: '大谿川沿い柳並木・御所の湯・一の湯', detail: 'カランコロンと下駄を鳴らしながら外湯めぐりと街歩きを満喫！', memo: 'タオルと小銭入れを巾着に入れて出発。', rainTitle: '傘レンタルで風情ある外湯＆城崎文芸館（雨天代替）' }
         ]},
         { day: '2日目（日）', items: [
-          { time: '10:30', title: '城崎温泉ロープウェイで山頂カフェ', memo: '温泉卵づくり体験も人気。', rainTitle: '城崎マリンワールド屋内エリア＆商店街（雨天代替）' },
-          { time: '13:30', title: '但馬牛メンチカツ＆お土産購入', memo: '城崎スイーツのプリンが絶品。' },
-          { time: '15:35', title: '特急こうのとりで大阪へ（18:20着）', memo: 'お疲れ様でした！' }
+          { time: '10:30', title: '城崎温泉ロープウェイで山頂カフェ', spot: '城崎温泉ロープウェイ 山頂駅', detail: '温泉街を見下ろす絶景カフェ＆温泉卵づくり体験！', memo: 'かわらけ投げも人気スポット。', rainTitle: '城崎マリンワールド屋内エリア＆商店街（雨天代替）' },
+          { time: '13:30', title: '但馬牛メンチカツ＆お土産購入', spot: '城崎温泉駅前通り・城崎スイーツ', detail: '食べ歩きグルメと名物プリンを堪能して、お土産をまとめ買い。', memo: '15:20には城崎温泉駅ホームへ。' },
+          { time: '15:35', title: '特急こうのとりで大阪へ（18:20 帰着）', spot: '城崎温泉駅発 → JR大阪駅 帰着・解散', detail: '車内で写真シェア＆割り勘精算を確認し、18:20に大阪駅で解散！', memo: 'お疲れ様でした！' }
         ]}
       ]
     }
@@ -1744,10 +1889,13 @@
     activeTab: 'plan',
     phase: 'step1', // 'step1' (criteria collection) | 'step2' (voting)
     voteStatus: 'voting', // 'voting' | 'voted' | 'omakase' | 'all_blank'
+    planConfirmed: false, // true only after user confirms the #1 plan
     criteria: JSON.parse(JSON.stringify(DEFAULT_CRITERIA)),
     userPoints: {},
     expandedDest: null,
     rainMode: false,
+    nowIndex: 0,
+    nowAutoPlay: true,
     todos: [
       { text: 'JR大阪駅の集合場所をLINEで共有', due: '5/16', done: true },
       { text: '宿の最終人数確認（4名・アレルギー連絡）', due: '5/14', done: false },
@@ -1891,7 +2039,11 @@
     const top = getRankedDestinations()[0];
     const badge = document.getElementById('homePhaseBadge');
     const prog = document.getElementById('homeProgressText');
-    if (state.phase === 'step1') {
+    if (state.planConfirmed) {
+      badge.textContent = `確定：${top.name}`;
+      badge.className = 'badge badge-solid';
+      prog.textContent = `プラン確定済み！しおり＆割り勘が解放されました`;
+    } else if (state.phase === 'step1') {
       badge.textContent = 'Step 1: 価値基準を募集中';
       badge.className = 'badge badge-white';
       prog.textContent = `現在 ${state.criteria.length}つの基準を募集中（締め切り後に投票開始）`;
@@ -1900,9 +2052,9 @@
       badge.className = 'badge badge-warn';
       prog.textContent = `暫定1位：${top.name}（${top.score100.toFixed(1)}点）`;
     } else {
-      badge.textContent = `決定：${top.name}`;
-      badge.className = 'badge badge-solid';
-      prog.textContent = `4人全員の合意完了！しおり＆割り勘が自動生成されました`;
+      badge.textContent = `投票完了・確定待ち`;
+      badge.className = 'badge badge-sage';
+      prog.textContent = `1位：${top.name}（プランタブで確定するとしおりが解放）`;
     }
     const remTodos = state.todos.filter(t => !t.done).length;
     document.getElementById('homeTodoCount').textContent = `残り ${remTodos}件（AIリマインド中）`;
@@ -1955,28 +2107,156 @@
   function renderPhase1() {
     document.getElementById('phase1CountBadge').textContent = `${state.criteria.length}項目`;
 
-    // Preset Chips
-    const chipsEl = document.getElementById('presetChips');
-    chipsEl.innerHTML = PRESET_CRITERIA.map(p => {
-      const exists = state.criteria.some(c => c.id === p.id);
-      return `<button type="button" class="preset-chip" data-preset="${p.id}" ${exists ? 'disabled' : ''}>${exists ? '✓ ' : '＋ '}${p.label}</button>`;
-    }).join('');
+    const existingIds = new Set(state.criteria.map(c => c.id));
+    document.getElementById('presetChips').innerHTML = PRESET_CRITERIA.map(p => `
+      <button type="button" class="preset-chip" data-preset="${p.id}" ${existingIds.has(p.id) ? 'disabled' : ''}>
+        ${existingIds.has(p.id) ? '✓' : '＋'} ${escapeHtml(p.label)}
+      </button>
+    `).join('');
 
-    // Editable Criteria List
-    const listEl = document.getElementById('phase1CriteriaList');
-    listEl.innerHTML = state.criteria.map((c, idx) => `
+    document.getElementById('phase1CriteriaList').innerHTML = state.criteria.map((c, idx) => `
       <div class="criterion-card">
         <div class="criterion-row">
           <div class="criterion-title-wrap">
             <span class="criterion-idx">基準${idx + 1}</span>
             <span class="criterion-name">${escapeHtml(c.label)}</span>
           </div>
-          <button type="button" class="btn-del-icon" data-del-crit="${c.id}" aria-label="削除" ${state.criteria.length <= 2 ? 'disabled style="opacity:0.3;"' : ''}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14H6L5 6"></path></svg>
-          </button>
+          ${state.criteria.length > 2 ? `
+            <button type="button" class="btn-del-icon" data-del-crit="${c.id}" aria-label="削除">✕</button>
+          ` : ''}
         </div>
       </div>
     `).join('');
+  }
+
+  function getFlatSchedule(dest) {
+    const list = [];
+    dest.timeline.forEach(dayObj => {
+      dayObj.items.forEach(it => {
+        list.push({ day: dayObj.day, ...it });
+      });
+    });
+    return list;
+  }
+
+  let nowTimer = null;
+
+  function restartNowTimer() {
+    clearInterval(nowTimer);
+    const fill = document.getElementById('nowProgressFill');
+    if (fill) {
+      fill.classList.remove('running');
+      void fill.offsetWidth; // trigger reflow
+      if (state.planConfirmed && state.nowAutoPlay && state.activeTab === 'itinerary') {
+        fill.classList.add('running');
+      }
+    }
+    if (state.planConfirmed && state.nowAutoPlay) {
+      nowTimer = setInterval(() => {
+        if (state.activeTab !== 'itinerary' || !state.planConfirmed || !state.nowAutoPlay) return;
+        const dest = getRankedDestinations()[0];
+        const flat = getFlatSchedule(dest);
+        state.nowIndex = (state.nowIndex + 1) % flat.length;
+        renderItinerary();
+      }, 6500);
+    }
+  }
+
+  function renderItinerary() {
+    // Update bottom nav lock icon
+    const navLock = document.getElementById('navItinLock');
+    if (navLock) navLock.classList.toggle('hidden', state.planConfirmed);
+
+    // Toggle Locked vs Unlocked view
+    document.getElementById('itinLockedView').classList.toggle('hidden', state.planConfirmed);
+    document.getElementById('itinUnlockedView').classList.toggle('hidden', !state.planConfirmed);
+
+    if (!state.planConfirmed) {
+      const lockMsg = document.getElementById('itinLockStatusText');
+      if (state.phase === 'step1') {
+        lockMsg.textContent = '現在は「Step 1：価値基準の募集」の途中です。基準を締め切って投票を完了し、プランを確定するとしおりが解放されます。';
+      } else if (state.voteStatus === 'voting') {
+        lockMsg.textContent = '現在は「Step 2：重み付け投票」の途中（3/4人）です。投票を完了してプランを確定するとしおりが解放されます。';
+      } else {
+        const top = getRankedDestinations()[0];
+        lockMsg.textContent = `投票は完了しています！プランタブで「1位：${top.name}で確定してしおりを作成する」を押すと解放されます。`;
+      }
+      clearInterval(nowTimer);
+      return;
+    }
+
+    const dest = getRankedDestinations()[0];
+    const flat = getFlatSchedule(dest);
+    if (state.nowIndex >= flat.length) state.nowIndex = 0;
+    const current = flat[state.nowIndex];
+    const next = flat[(state.nowIndex + 1) % flat.length];
+
+    document.getElementById('itinHeroImg').style.display = 'block';
+    document.getElementById('itinHeroImg').src = dest.heroImg;
+    document.getElementById('itinTitle').textContent = `${dest.name} 1泊2日`;
+    document.getElementById('itinTagline').textContent = dest.tagline;
+    document.getElementById('itinTransportBadge').textContent = dest.transport;
+    document.getElementById('itinDepTime').textContent = dest.depTime;
+    document.getElementById('itinRetTime').textContent = dest.retTime;
+
+    // Render NOW Live Card
+    const curTitle = (state.rainMode && current.rainTitle) ? `☔ ${current.rainTitle}` : current.title;
+    const nextTitle = (state.rainMode && next.rainTitle) ? `☔ ${next.rainTitle}` : next.title;
+    document.getElementById('nowDayTime').textContent = `${current.day.replace(/（.）/, '')} ${current.time}`;
+    document.getElementById('nowTitle').textContent = curTitle;
+    document.getElementById('nowSpot').textContent = current.spot || dest.meetSpot;
+    document.getElementById('nowDetail').textContent = current.detail || current.memo;
+    document.getElementById('nowNote').textContent = current.memo;
+    document.getElementById('nowNextText').textContent = `次の予定：${next.time} ${nextTitle}`;
+    document.getElementById('nowCounter').textContent = `${state.nowIndex + 1} / ${flat.length}`;
+    document.getElementById('btnNowToggle').textContent = state.nowAutoPlay ? '⏸ 自動' : '▶ 再開';
+
+    document.getElementById('itinSpotsScroll').innerHTML = dest.spots.map(s => `
+      <div class="spot-card">
+        <div class="spot-img-wrap">
+          <img class="spot-img" src="${s.img}" alt="${s.name}" onerror="this.style.display='none'" />
+        </div>
+        <div class="spot-body">
+          <h4 class="spot-name">${s.name}</h4>
+          <p class="spot-desc">${s.desc}</p>
+        </div>
+      </div>
+    `).join('');
+
+    document.getElementById('itinTipsList').innerHTML = dest.tips.map(t => `<li>${t}</li>`).join('');
+
+    document.getElementById('rainSwitchRow').classList.toggle('active', state.rainMode);
+    document.getElementById('rainTogglePill').classList.toggle('on', state.rainMode);
+
+    let flatIdx = 0;
+    document.getElementById('itinTimeline').innerHTML = dest.timeline.map(day => `
+      <div>
+        <div style="font-size:12px;font-weight:700;color:var(--accent);margin-bottom:6px;">${day.day}</div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          ${day.items.map(it => {
+            const idx = flatIdx++;
+            const isNow = idx === state.nowIndex;
+            const title = (state.rainMode && it.rainTitle) ? `☔ ${it.rainTitle}` : it.title;
+            return `
+              <div class="timeline-item ${isNow ? 'is-now' : ''}" data-select-now="${idx}" role="button" tabindex="0">
+                <div class="timeline-head" style="min-height:36px;">
+                  <span class="tl-time">${it.time}</span>
+                  <div style="flex:1;">
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                      ${isNow ? '<span class="badge badge-solid" style="font-size:9px;padding:1px 6px;">NOW</span>' : ''}
+                      <span style="font-size:13px;font-weight:700;">${title}</span>
+                    </div>
+                    <div style="font-size:11px;color:var(--text-sub);margin-top:3px;">📝 ${it.memo}</div>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `).join('');
+
+    restartNowTimer();
   }
 
   function renderPhase2() {
@@ -2028,10 +2308,14 @@
       btnSub.disabled = rem !== 0;
       btnSub.textContent = rem === 0 ? 'この配分で投票する' : `残り${rem}ptを配分して投票する`;
     } else {
+      const top = getRankedDestinations()[0];
       document.getElementById('votedSummaryTitle').textContent =
         state.voteStatus === 'all_blank' ? '✓ 全員おまかせでAIが自動選定しました' :
         state.voteStatus === 'omakase' ? '✓ みんなにおまかせ！で参加しました' :
         '✓ あなたの配分で投票完了！';
+      document.getElementById('btnGoItineraryLabel').textContent = state.planConfirmed
+        ? `確定済みの「${top.name}」のしおりを見る →`
+        : `このプラン（1位：${top.name}）で確定してしおりを作成する →`;
     }
   }
 
@@ -2107,75 +2391,6 @@
         <td>${d.rawSum}/${d.maxRaw}</td>
         <td><strong>${d.score100.toFixed(1)}</strong></td>
       </tr>
-    `).join('');
-  }
-
-  function renderItinerary() {
-    const dest = getRankedDestinations()[0];
-    document.getElementById('itinHeroImg').style.display = 'block';
-    document.getElementById('itinHeroImg').src = dest.heroImg;
-    document.getElementById('itinTitle').textContent = `${dest.name} 1泊2日`;
-    document.getElementById('itinTagline').textContent = dest.tagline;
-    document.getElementById('itinTransportBadge').textContent = dest.transport;
-    document.getElementById('itinMeetSpot').textContent = `集合：${dest.meetSpot}`;
-    document.getElementById('itinDepTime').textContent = dest.depTime;
-    document.getElementById('itinArrTime').textContent = dest.arrTime;
-    document.getElementById('itinRetTime').textContent = dest.retTime;
-
-    document.getElementById('itinBookedList').innerHTML = dest.booked.map(b => `
-      <div class="booked-item">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-          <strong style="font-size:13px;">${b.title}</strong>
-          <strong style="font-size:13px;color:var(--accent);">¥${b.amount.toLocaleString()}</strong>
-        </div>
-        <div style="font-size:11px;color:var(--text-sub);display:flex;flex-wrap:wrap;gap:8px;">
-          <span>予約先：${b.site}</span>
-          <span>番号：${b.code}</span>
-          <span>立替：${b.payer}</span>
-        </div>
-      </div>
-    `).join('');
-
-    document.getElementById('itinSpotsScroll').innerHTML = dest.spots.map(s => `
-      <div class="spot-card">
-        <div class="spot-img-wrap">
-          <img class="spot-img" src="${s.img}" alt="${s.name}" onerror="this.style.display='none'" />
-        </div>
-        <div class="spot-body">
-          <h4 class="spot-name">${s.name}</h4>
-          <p class="spot-desc">${s.desc}</p>
-        </div>
-      </div>
-    `).join('');
-
-    document.getElementById('itinTipsList').innerHTML = dest.tips.map(t => `<li>${t}</li>`).join('');
-
-    document.getElementById('rainSwitchRow').classList.toggle('active', state.rainMode);
-    document.getElementById('rainTogglePill').classList.toggle('on', state.rainMode);
-
-    document.getElementById('itinTimeline').innerHTML = dest.timeline.map(day => `
-      <div>
-        <div style="font-size:12px;font-weight:700;color:var(--accent);margin-bottom:6px;">${day.day}</div>
-        <div style="display:flex;flex-direction:column;gap:8px;">
-          ${day.items.map(it => {
-            const title = (state.rainMode && it.rainTitle) ? `☔ ${it.rainTitle}` : it.title;
-            return `
-              <div class="timeline-item">
-                <button type="button" class="timeline-head" onclick="this.nextElementSibling.classList.toggle('hidden')">
-                  <span class="tl-time">${it.time}</span>
-                  <div style="flex:1;">
-                    <div style="font-size:13px;font-weight:700;">${title}</div>
-                    <div style="font-size:10px;color:var(--text-muted);margin-top:2px;">タップでメモを表示</div>
-                  </div>
-                </button>
-                <div class="hidden" style="font-size:12px;color:var(--text-sub);padding-left:56px;border-top:1px dashed var(--border-light);padding-top:6px;">
-                  📝 ${it.memo}
-                </div>
-              </div>
-            `;
-          }).join('')}
-        </div>
-      </div>
     `).join('');
   }
 
@@ -2267,6 +2482,7 @@
     document.querySelectorAll('.bnav-item').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.tab === tab);
     });
+    if (tab === 'itinerary') renderItinerary();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -2330,27 +2546,35 @@
       if (mode === 'step1') {
         state.phase = 'step1';
         state.voteStatus = 'voting';
+        state.planConfirmed = false;
         initUserPoints();
-        showToast('Step 1：価値基準の募集フェーズ');
+        showToast('Step 1：価値基準の募集（しおりはロック中）');
+        switchTab('plan');
       } else if (mode === 'step2') {
         state.phase = 'step2';
         state.voteStatus = 'voting';
+        state.planConfirmed = false;
         initUserPoints();
-        showToast('Step 2：基準ロック済み・4人目として投票中');
+        showToast('Step 2：投票中（しおりはロック中）');
+        switchTab('plan');
       } else if (mode === 'all_blank') {
         state.phase = 'step2';
         state.voteStatus = 'all_blank';
+        state.planConfirmed = false;
         initUserPoints();
-        showToast('全員おまかせ（白票）→ 均等評価の理由を表示中');
+        showToast('全員おまかせ（白票）→ 確定ボタンでしおり解放');
+        switchTab('plan');
       } else if (mode === 'finalized') {
         state.phase = 'step2';
         state.voteStatus = 'voted';
+        state.planConfirmed = true;
+        state.nowIndex = 0;
         initUserPoints();
         state.userPoints[state.criteria[0].id] = 3;
         state.userPoints[state.criteria[1].id] = 2;
-        showToast('投票完了・1位プランが確定しました');
+        showToast('プラン確定済み！しおりを解放しました');
+        switchTab('itinerary');
       }
-      switchTab('plan');
       renderAll();
     });
   });
@@ -2406,6 +2630,7 @@
     closeModal('confirmModal');
     state.phase = 'step1';
     state.voteStatus = 'voting';
+    state.planConfirmed = false;
     initUserPoints();
     renderAll();
     showToast('Step 1（基準募集）に戻りました');
@@ -2440,10 +2665,47 @@
 
   document.getElementById('btnEditMyVote').addEventListener('click', () => {
     state.voteStatus = 'voting';
+    state.planConfirmed = false;
     renderAll();
   });
 
-  document.getElementById('btnGoItinerary').addEventListener('click', () => switchTab('itinerary'));
+  document.getElementById('btnGoItinerary').addEventListener('click', () => {
+    const top = getRankedDestinations()[0];
+    state.planConfirmed = true;
+    state.nowIndex = 0;
+    renderAll();
+    switchTab('itinerary');
+    showToast(`「${top.name}」でプラン確定！しおりが解放されました`);
+  });
+
+  document.getElementById('btnLockBackPlan').addEventListener('click', () => switchTab('plan'));
+
+  // NOW Live Card Controls & Timeline Sync
+  document.getElementById('btnNowPrev').addEventListener('click', () => {
+    const flat = getFlatSchedule(getRankedDestinations()[0]);
+    state.nowIndex = (state.nowIndex - 1 + flat.length) % flat.length;
+    renderItinerary();
+  });
+
+  document.getElementById('btnNowNext').addEventListener('click', () => {
+    const flat = getFlatSchedule(getRankedDestinations()[0]);
+    state.nowIndex = (state.nowIndex + 1) % flat.length;
+    renderItinerary();
+  });
+
+  document.getElementById('btnNowToggle').addEventListener('click', () => {
+    state.nowAutoPlay = !state.nowAutoPlay;
+    renderItinerary();
+    showToast(state.nowAutoPlay ? '自動切替を再開しました' : '自動切替を一時停止しました');
+  });
+
+  document.getElementById('itinTimeline').addEventListener('click', e => {
+    const item = e.target.closest('[data-select-now]');
+    if (!item) return;
+    state.nowIndex = parseInt(item.dataset.selectNow, 10);
+    renderItinerary();
+    document.getElementById('nowCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
 
   // Destination Card Expand
   document.getElementById('destCardsList').addEventListener('click', e => {
